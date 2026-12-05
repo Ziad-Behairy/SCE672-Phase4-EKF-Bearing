@@ -100,7 +100,7 @@ def robot_poly(x, y, th):
     return [(x + c * px - s * py, y + s * px + c * py) for px, py in pts]
 
 
-def draw_top(ax, d, i, t, prm):
+def draw_top(ax, d, i, t, prm, small=False):
     tx, ty = prm['tag']
     c = prm['robot']['cam_offset']
     style(ax, 'Top view', 'trial frame (m)')
@@ -129,10 +129,46 @@ def draw_top(ax, d, i, t, prm):
                 arrowprops=dict(arrowstyle='-|>', color=ORANGE, lw=2))
     ax.plot([], [], color=ORANGE, lw=2, label='bearing fix')
     ax.add_patch(Ellipse((0, 0), 0, 0, facecolor=BLUE, alpha=.2, label='2σ ×5'))
-    ax.legend(loc='upper left', fontsize=7.5, facecolor=PANEL, edgecolor=EDGE, labelcolor=TEXT)
+    if not small:
+        ax.legend(loc='upper left', fontsize=7.5, facecolor=PANEL, edgecolor=EDGE, labelcolor=TEXT)
 
 
-def draw_numbers(ax, d, i, t):
+_SCENE = {}
+
+
+def scene3d(prm):
+    """The real EP model (video_tools/ep3d.py, from Phase 3), built once. None if pyrender/meshes are missing."""
+    if 'scene' not in _SCENE:
+        try:
+            sys.path.insert(0, str(ROOT / 'video_tools'))
+            from ep3d import EPScene
+            _SCENE['scene'] = EPScene(tag=prm['tag'], path_length=prm['path_length'],
+                                      front=prm['robot']['front_offset'])
+        except Exception as e:                     # noqa: BLE001 - any missing piece: video without the 3D panel
+            print(f'3D panel off ({type(e).__name__}: {e}). For the real-robot 3D model run with the Phase 3 video '
+                  f'venv and the robomaster_description meshes (see video_tools/ep3d.py).')
+            _SCENE['scene'] = None
+    return _SCENE['scene']
+
+
+def draw_3d(ax, sc, d, i, t):
+    x, y, th = d['x'][i]
+    ray, ok = None, True
+    for k, tc in enumerate(d['cam_t']):
+        if 0 <= t - tc < 0.3:
+            ray, ok = max(0.0, 1 - (t - tc) / 0.3), d['cam_ok'][k]
+    img = sc.render(x, y, th, ekf_path=d['x'][:i + 1, :2], odom_path=d['odo'][:i + 1, :2], P2=d['P'][i][:2, :2],
+                    ray=ray, ray_ok=ok)
+    style(ax, '3D replay · real EP model', 'pose = EKF estimate')
+    ax.imshow(img, aspect='auto'), ax.set_xticks([]), ax.set_yticks([])
+    ax.legend(handles=[plt.Line2D([], [], color=BLUE, lw=3, label='EKF'),
+                       plt.Line2D([], [], color=GREEN, lw=3, label='odometry only'),
+                       plt.Line2D([], [], color=ORANGE, lw=3, label='bearing fix'),
+                       Ellipse((0, 0), 1, 1, facecolor=BLUE, alpha=.3, edgecolor=BLUE, label='2σ ×5')],
+              loc='upper left', fontsize=7.5, facecolor=PANEL, edgecolor=EDGE, labelcolor=TEXT, framealpha=.9)
+
+
+def draw_numbers(ax, d, i, t, compact=False):
     ax.set_facecolor(PANEL)
     ax.set_xticks([]), ax.set_yticks([])
     for s in ax.spines.values():
@@ -146,6 +182,16 @@ def draw_numbers(ax, d, i, t):
              ('CORRECT  camera bearing', ORANGE, f'β {math.degrees(last[-1]):+.2f}°  fixes {n_cam}' if last else '—'),
              ('ESTIMATE  EKF', BLUE, f'x {x[0]:.3f}±{s[0]:.3f}  y {x[1]:+.3f}±{s[1]:.3f} m'),
              ('', BLUE, f'θ {math.degrees(x[2]):+.2f}° ± {math.degrees(s[2]):.2f}°')]
+    if compact:                                     # narrow panel: value under its label
+        lines[2:4] = [(lines[2][0], BLUE, lines[2][2].replace('  y', '\ny')), ('', BLUE, lines[3][2])]
+        yy = 0.92
+        for label, col, val in lines:
+            if label:
+                ax.text(0.04, yy, label, transform=ax.transAxes, color=col, fontsize=8.5, fontweight='bold', va='top')
+                yy -= 0.085
+            ax.text(0.06, yy, val, transform=ax.transAxes, color=TEXT, fontsize=8.5, va='top', family='monospace')
+            yy -= 0.085 * (1 + val.count('\n')) + 0.04
+        return
     yy = 0.82
     for label, col, val in lines:
         ax.text(0.03, yy, label, transform=ax.transAxes, color=col, fontsize=10, fontweight='bold', va='center')
@@ -154,7 +200,7 @@ def draw_numbers(ax, d, i, t):
         yy -= 0.2
 
 
-def render(d, t, prm, n, cam_img=None, phone_img=None, demo=False):
+def render(d, t, prm, n, cam_img=None, phone_img=None, demo=False, sc=None):
     fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI, facecolor=BG)
     i = int(np.clip(np.searchsorted(d['t'], t, side='right') - 1, 0, len(d['t']) - 1))
     fig.text(0.01, 0.965, 'RoboMaster EP · EKF with a camera bearing to one tag', color=TEXT, fontsize=16,
@@ -178,8 +224,13 @@ def render(d, t, prm, n, cam_img=None, phone_img=None, demo=False):
         ax.imshow(cam_img, aspect='auto'), ax.set_xticks([]), ax.set_yticks([])
     else:
         placeholder(ax, "Robot's camera", 'no saved frames for this trial\n(launch with save_frames:=true)')
-    draw_top(fig.add_axes([0.37, 0.30, 0.62, 0.59]), d, i, t, prm)
-    draw_numbers(fig.add_axes([0.37, 0.03, 0.62, 0.22]), d, i, t)
+    if sc is not None:
+        draw_3d(fig.add_axes([0.37, 0.45, 0.62, 0.44]), sc, d, i, t)
+        draw_top(fig.add_axes([0.37, 0.03, 0.36, 0.36]), d, i, t, prm, small=True)
+        draw_numbers(fig.add_axes([0.75, 0.03, 0.24, 0.36]), d, i, t, compact=True)
+    else:
+        draw_top(fig.add_axes([0.37, 0.30, 0.62, 0.59]), d, i, t, prm)
+        draw_numbers(fig.add_axes([0.37, 0.03, 0.62, 0.22]), d, i, t)
     fig.canvas.draw()
     img = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
     plt.close(fig)
@@ -232,6 +283,7 @@ def main():
     ap.add_argument('--stills', type=float, nargs='*', help='only write PNG stills at these times (s)')
     ap.add_argument('--table-seconds', type=float, default=5.0, help='length of the results table at the end')
     ap.add_argument('--out', default=str(ROOT / 'results' / 'video'))
+    ap.add_argument('--no-3d', action='store_true', help='no 3D panel of the real EP model (2D top view only)')
     a = ap.parse_args()
     import cv2
     prm = load_params()
@@ -268,6 +320,7 @@ def main():
         ok, img = phone.read()
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB) if ok else None
 
+    sc = None if a.no_3d else scene3d(prm)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     print(f'trial {n}: {len(d["t"])} filter steps, {len(d["cam_t"])} bearing fixes, {len(frames)} camera frames'
@@ -275,7 +328,7 @@ def main():
     if a.stills is not None:
         for t in a.stills:
             p = out / f'still_trial{n:02d}_t{t:05.1f}.png'
-            plt.imsave(p, render(d, t, prm, n, cam_at(t), phone_at(t), demo))
+            plt.imsave(p, render(d, t, prm, n, cam_at(t), phone_at(t), demo, sc))
             print(p)
         plt.imsave(out / 'still_table.png', render_table(prm))
         return
@@ -284,7 +337,7 @@ def main():
     T = float(d['t'][-1])
     times = np.arange(0.0, T + 1.0 / a.fps, 1.0 / a.fps)
     for k, t in enumerate(times):
-        vw.write(cv2.cvtColor(render(d, t, prm, n, cam_at(t), phone_at(t), demo), cv2.COLOR_RGB2BGR))
+        vw.write(cv2.cvtColor(render(d, t, prm, n, cam_at(t), phone_at(t), demo, sc), cv2.COLOR_RGB2BGR))
         if k % 50 == 0:
             print(f'  {k}/{len(times)} frames', flush=True)
     table = cv2.cvtColor(render_table(prm), cv2.COLOR_RGB2BGR)

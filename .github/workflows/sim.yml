@@ -22,6 +22,16 @@ jobs:
             python3-yaml python3-matplotlib python3-numpy python3-pip git
           pip install --break-system-packages pupil-apriltags
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: video tools for the 3D panel (real EP model, as the Phase 3 video venv)
+        continue-on-error: true
+        run: |
+          apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 fonts-lato python3-venv
+          python3 -m venv --system-site-packages /opt/vid
+          /opt/vid/bin/pip install pyrender trimesh yourdfpy pycollada pillow
+          /opt/vid/bin/pip install --upgrade "pyopengl>=3.1.7"
+          git clone --depth 1 https://github.com/jeguzzi/robomaster_ros /opt/robomaster_ros
+          OUT=/tmp ROBOMASTER_DESCRIPTION=/opt/robomaster_ros/robomaster_description PYOPENGL_PLATFORM=egl \
+            /opt/vid/bin/python video_tools/ep3d.py
       - name: build
         run: |
           source /opt/ros/jazzy/setup.bash
@@ -30,6 +40,10 @@ jobs:
       - name: simulated run day
         run: |
           source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash
+          if [ -x /opt/vid/bin/python ]; then
+            export VIDEO_PYTHON=/opt/vid/bin/python ROBOMASTER_DESCRIPTION=/opt/robomaster_ros/robomaster_description
+            export PYOPENGL_PLATFORM=egl
+          fi
           SIM_WORK="$GITHUB_WORKSPACE/_simwork" TRIALS="${{ github.event.inputs.trials || 10 }}" bash sim/run_sim.sh
       - uses: actions/upload-artifact@v4
         with:

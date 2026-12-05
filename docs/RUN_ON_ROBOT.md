@@ -72,6 +72,8 @@ Do not change `params.yaml` again until all trials are done.
 5. T3: `python3 scripts/add_measurement.py N --front-rear X_front Y_front Y_rear` (prints both errors). Fill the sheet.
 
 **10. After trial 10.** `./run_all.sh` → table, figures, `report/main.pdf`, `report/overleaf_upload.zip`, video.
+For the 3D panel of the real EP model in the video, use the Phase 3 video venv:
+`VIDEO_PYTHON="env -u PYTHONPATH $HOME/phase3_video_venv/bin/python" ./run_all.sh` (without it the video has no 3D panel).
 `git add data results report && git commit -m "Phase 4 trials and report" && git push`. Upload the video, put its
 link in `README.md` and `\videolink` in `report/main.tex`, write the two red TBD paragraphs (discussion, conclusion),
 run `./run_all.sh --no-video` again and submit.

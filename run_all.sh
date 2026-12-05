@@ -4,6 +4,7 @@
 #   ./run_all.sh                      # everything (video of the trial with saved camera frames)
 #   ./run_all.sh --no-video           # skip the video (it takes a minute or two)
 #   VIDEO_ARGS="--trial 3 --phone ~/Videos/trial3.mp4 --phone-offset 2.4" ./run_all.sh
+#   VIDEO_PYTHON="env -u PYTHONPATH $HOME/phase3_video_venv/bin/python" ./run_all.sh   # 3D panel, real EP model
 #
 # Outputs: results/table.{md,csv}, results/summary.json, results/fig_*.png, report/main.pdf,
 #          report/overleaf_upload.zip, results/video/phase4_trial_NN.mp4
@@ -14,7 +15,7 @@ VIDEO=1
 for a in "$@"; do
   case "$a" in
     --no-video) VIDEO=0 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown option $a"; exit 2 ;;
   esac
 done
@@ -41,8 +42,10 @@ $PY scripts/fill_report.py --zip-only
 
 if [ "$VIDEO" = 1 ]; then
   echo "== 5/5 video"
+  # VIDEO_PYTHON: a python with pyrender for the 3D panel of the real EP model, e.g. the Phase 3 video venv:
+  #   VIDEO_PYTHON="env -u PYTHONPATH $HOME/phase3_video_venv/bin/python" ./run_all.sh
   # shellcheck disable=SC2086
-  $PY scripts/make_video.py ${VIDEO_ARGS:-}
+  ${VIDEO_PYTHON:-$PY} scripts/make_video.py ${VIDEO_ARGS:-}
 else
   echo "== 5/5 video skipped (--no-video)"
 fi
