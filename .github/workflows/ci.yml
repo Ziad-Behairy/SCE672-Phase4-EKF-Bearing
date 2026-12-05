@@ -42,6 +42,10 @@ jobs:
         run: |
           source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash
           python3 -c "import rm_bearing_ekf.drive_node, rm_bearing_ekf.tag_detector; print('imports ok')"
+          echo "AMENT_PREFIX_PATH=$AMENT_PREFIX_PATH"; echo "COLCON_PREFIX_PATH=$COLCON_PREFIX_PATH"
+          (cd /ws && colcon list -t) || true
+          cat /ws/install/rm_bearing_ekf/share/rm_bearing_ekf/package.dsv || true
+          ls -la /ws/install/rm_bearing_ekf/share/rm_bearing_ekf/ /ws/install/rm_bearing_ekf/share/rm_bearing_ekf/hook || true
           ros2 launch rm_bearing_ekf bearing_ekf.launch.py --show-args
       - name: simulated trial through the real launch file
         run: |
