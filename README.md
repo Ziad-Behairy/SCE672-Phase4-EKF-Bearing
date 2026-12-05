@@ -31,7 +31,7 @@ run_all.sh            after the trials: replay -> fill report -> PDF -> Overleaf
 python3 -m pytest -q                 # filter, drive-node logic, script maths (no ROS needed)
 python3 scripts/replay.py --demo     # pipeline check on synthetic trials (marked DEMO; delete them afterwards)
 ```
-On the robot: follow [docs/RUN_ON_ROBOT.md](docs/RUN_ON_ROBOT.md). After the trials, one command:
+On the robot: start with [docs/START_LINUX.md](docs/START_LINUX.md), then follow [docs/RUN_ON_ROBOT.md](docs/RUN_ON_ROBOT.md). After the trials, one command:
 ```bash
 ./run_all.sh                         # results/table.md, figures, report/main.pdf, report/overleaf_upload.zip, video
 ```
