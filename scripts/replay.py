@@ -11,6 +11,11 @@ Parameters: config/params.yaml (tag position, start pose, Q and R numbers).
 
     python scripts/replay.py            # writes results/table.md, results/table.csv, results/fig_*.png
     python scripts/replay.py --demo     # makes 8 synthetic trials first, to test the pipeline without the robot
+
+Demo trials carry a DEMO marker file. --demo refuses to run if real trials exist, and a normal run refuses to mix
+demo and real trials, so synthetic numbers can never end up in the report by accident. Trials without
+measured.json yet are skipped with a warning. Also writes results/summary.json (read by scripts/fill_report.py)
+and results/fig_consistency.png (each coordinate error divided by its EKF 1-sigma).
 """
 import argparse
 import csv
@@ -60,11 +65,15 @@ def run(rows, prm, propagate_cov=True):
 
 
 def make_demo(prm, n_trials=8):
+    real = [d for d in (ROOT / 'data' / 'trials').glob('trial_*') if not (d / 'DEMO').exists()]
+    if real:
+        sys.exit(f'--demo refused: real trials exist in data/trials ({", ".join(d.name for d in real)}).')
     rng = np.random.default_rng(7)
     L = prm['path_length']
     for k in range(1, n_trials + 1):
         d = ROOT / 'data' / 'trials' / f'trial_{k:02d}'
         d.mkdir(parents=True, exist_ok=True)
+        (d / 'DEMO').write_text('synthetic trial from scripts/replay.py --demo: delete before real trials\n')
         true, scale, bias = np.zeros(3), 1 + rng.normal(0.03, 0.01), rng.normal(0, 0.01)
         steps = 150
         with open(d / 'log.csv', 'w', newline='') as fh:
@@ -89,6 +98,18 @@ def main():
     out = ROOT / 'results'; out.mkdir(exist_ok=True)
     rows, fig, ax = [], *plt.subplots(figsize=(7, 4.5))
     trials = sorted((ROOT / 'data' / 'trials').glob('trial_*'))
+    missing = [td.name for td in trials if not (td / 'measured.json').exists()]
+    if missing:
+        print(f'WARNING: no measured.json (tape) yet, skipped: {", ".join(missing)}')
+    trials = [td for td in trials if (td / 'measured.json').exists() and (td / 'log.csv').exists()]
+    if not trials:
+        sys.exit('No trials with log.csv and measured.json in data/trials: nothing to replay.')
+    demo_flags = {(td / 'DEMO').exists() for td in trials}
+    if len(demo_flags) > 1:
+        sys.exit('data/trials mixes DEMO and real trials: delete the demo trials first.')
+    is_demo = demo_flags.pop()
+    if is_demo:
+        print('*** DEMO DATA (synthetic): not for the report ***')
     for td in trials:
         meas = json.loads((td / 'measured.json').read_text())
         ekf, path, gains, odo, nis = run(load_log(td / 'log.csv'), prm)
@@ -129,7 +150,45 @@ def main():
     ax.plot(g_full, label='full EKF (13B.3 kept)'); ax.plot(g_nop, label='no covariance propagation')
     ax.set_xlabel('camera reading number'); ax.set_ylabel('K_x (m/rad)'); ax.grid(alpha=.3); ax.legend()
     fig.tight_layout(); fig.savefig(out / 'fig_gain_optional.png', dpi=200)
+
+    # consistency: each coordinate error against its own 1-sigma (|e| <= sigma in about 68 % of trials if consistent)
+    fig, ax = plt.subplots(figsize=(7, 3.5))
+    k = np.arange(1, len(rows) + 1)
+    ax.axhspan(-1, 1, color='tab:green', alpha=.12, label='within 1 sigma')
+    ax.axhline(0, color='k', lw=.6)
+    ax.plot(k - .08, [r['ex'] / r['sig_x'] for r in rows], 'o', color='tab:blue', label='e_x / sigma_x')
+    ax.plot(k + .08, [r['ey'] / r['sig_y'] for r in rows], 's', color='tab:red', label='e_y / sigma_y')
+    ax.set_xticks(k, [r['trial'] for r in rows]); ax.set_xlabel('trial'); ax.set_ylabel('error / EKF 1-sigma')
+    ax.grid(alpha=.3); ax.legend(fontsize=8)
+    fig.tight_layout(); fig.savefig(out / 'fig_consistency.png', dpi=200)
+
+    as_plain = lambda v: v if isinstance(v, str) else (bool(v) if isinstance(v, (bool, np.bool_)) else float(v))
+    summary = dict(
+        demo=is_demo, n_trials=len(rows), trials=[r['trial'] for r in rows],
+        mean_err_odo=float(np.mean([r['err_odo'] for r in rows])),
+        mean_err_ekf=float(np.mean([r['err_ekf'] for r in rows])),
+        max_err_odo=float(np.max([r['err_odo'] for r in rows])),
+        max_err_ekf=float(np.max([r['err_ekf'] for r in rows])),
+        n_ekf_better=int(sum(r['err_ekf'] < r['err_odo'] for r in rows)),
+        within_1sig_x=int(sum(r['within_1sig_x'] for r in rows)),
+        within_1sig_y=int(sum(r['within_1sig_y'] for r in rows)),
+        rms_ex=float(np.sqrt(np.mean([r['ex'] ** 2 for r in rows]))),
+        rms_ey=float(np.sqrt(np.mean([r['ey'] ** 2 for r in rows]))),
+        mean_sig_x=float(np.mean([r['sig_x'] for r in rows])), mean_sig_y=float(np.mean([r['sig_y'] for r in rows])),
+        mean_nis=float(np.nanmean([r['mean_nis'] for r in rows])),
+        gain_trial=trials[0].name[-2:], gain_component='K_x (m/rad)', gain_n_readings=int(len(g_full)),
+        gain_full_first=float(g_full[0]) if len(g_full) else None,
+        gain_full_last=float(g_full[-1]) if len(g_full) else None,
+        gain_nop_first=float(g_nop[0]) if len(g_nop) else None,
+        gain_nop_last=float(g_nop[-1]) if len(g_nop) else None,
+        params=dict(noise=prm['noise'], start=prm['start'], tag=prm['tag'], robot=prm['robot'],
+                    camera=prm['camera'], path_length=prm['path_length']),
+        rows=[{key: as_plain(v) for key, v in r.items()} for r in rows])
+    (out / 'summary.json').write_text(json.dumps(summary, indent=2))
     print('\n'.join(md))
+    print('\nwritten: results/table.md, table.csv, summary.json, fig_trajectories.png, fig_gain_optional.png, '
+          'fig_consistency.png')
+    print('NEXT:\n  python3 scripts/fill_report.py      (or ./run_all.sh for report PDF + Overleaf zip + video)')
 
 
 if __name__ == '__main__':
