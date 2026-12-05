@@ -34,9 +34,10 @@ honest is the consistency question of Section~\ref{sec:results}.
   \item \textbf{Tag position and camera offset.} Taped, not perfect: 1\,cm of tag error at
         \RangeStart\,m is about \TagErrMrad\,mrad of bearing bias, against $\sigma_\beta=\SigmaBearing$\,rad, and it is the same in every
         trial, so it does not average out. $R$ (parked frames) does not contain it.
-  \item \textbf{Camera model.} $\alpha$ scales every bearing (checked, Sec.~\ref{sec:noise}); $u_0=640$ assumes the
-        principal point at the image centre, and an offset of a few pixels is a constant bearing bias; lens
-        distortion grows towards the image edge, where the tag is at the end of the drive. No intrinsics were used.
+  \item \textbf{Camera model.} $\alpha$ scales every bearing and $u_0$ shifts all of them (both measured,
+        Sec.~\ref{sec:noise}; an error of 1\,\% in $\alpha$ is about $0.25^\circ$ at the end of the drive). Lens distortion is
+        not modelled and grows towards the image edge, where the tag is at the end of the drive. No intrinsics were
+        used.
   \item \textbf{Timing.} Each bearing is applied when it arrives, not when the image was taken. At
         \MaxSpeed\,m/s a 0.1\,s detection latency is \LatencyCm\,cm of travel, seen by the filter as an along-track error.
   \item \textbf{Motion blur and rolling shutter} while driving, not present in the parked calibration frames.
@@ -47,12 +48,61 @@ honest is the consistency question of Section~\ref{sec:results}.
 \end{itemize}
 
 \isub{\faListOl}{Interpretation of this experiment}
-\PHblock{from Table~\ref{tab:trials} and Figs.~\ref{fig:traj}--\ref{fig:gain}: did the EKF improve on odometry,
-mainly along or across the path; were the errors within $\sigma$; which of the error sources above the data point to
-(e.g.\ the same sign of $e_x$ in all trials suggests a bias such as the tag position or the latency).}
+\lead{The EKF did not improve on odometry in this experiment.} Its mean error was \MeanErrEKF\,cm against
+\MeanErrOdo\,cm for odometry alone (Table~\ref{tab:trials}); it was closer to the tape in \NEkfBetter\ of
+\NTrials\ trials. This is mainly a statement about the odometry: on a short, straight, slow drive on a good floor,
+with the heading held on the odometry yaw, the wheels alone were within 1.5\,cm in every trial
+(Table~\ref{tab:components}). There was little drift for the camera to remove, and anything systematic in the
+bearing then shows up directly as error.
+
+\lead{The EKF error is systematic, not noise.} $e_x$ of the EKF was positive in all \NTrials\ trials (mean
+\ExMeanEKF\,cm, std only \ExStdEKF\,cm), and four trials have a lateral error close to 1\,cm with the odometry
+laterally exact (Fig.~\ref{fig:endzoom}). A constant bias of a few tenths of a degree in the bearing does exactly
+this, and the innovations confirm it (Fig.~\ref{fig:innov}): their spread is \InnovStdAll$^\circ$, about
+\InnovRatio\ times $\sigma_\beta$, and at the end of the drive, with the tag at $28$--$31^\circ$ near the image edge,
+they cluster at $+0.5$ to $+0.8^\circ$. Lens distortion (strongest at the edge), a residual error in $\alpha$, $u_0$
+or the taped tag position (1\,cm at 1\,m is $0.6^\circ$), and the latency of the image while driving are all of
+this size. The same sign in every trial points to a systematic cause rather than to the random terms. The
+simulation (Sec.~\ref{sec:sim}) narrows it down: with no lens distortion and the exact geometry, the EKF still did
+not beat odometry, so the image latency and motion blur while driving are the main candidates, with distortion and
+the tape adding to them on the real robot.
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_innovations.png}{0.9\linewidth}{innovation figure from analysis_extra.py}
+\caption{Bearing innovation $\beta-h(\hat{\mathbf x}^-)$ of all \NCam\ camera readings of the \NTrials\ trials against
+the bearing. Filled: accepted; open: rejected by the $\chi^2$ gate (\PctGated\,\%). The shaded band is
+$\pm\sigma_\beta$ from the parked calibration. The vertical stacks at the largest bearings are the readings while
+the robot stands at the end (STOP, SETTLE).}
+\label{fig:innov}
+\end{figure}
+
+\lead{$R$ describes the camera at rest, not in the experiment.} The parked frames gave a sub-pixel spread, so $R$
+sits at its one-pixel floor ($\sigma_\beta=\SigmaBearingDeg^\circ$). While driving the innovations are several times
+larger, the mean normalised innovation of the readings is \MeanNIS\ instead of 1, and the gate rejected
+\PctGated\,\% of the readings. The filter is therefore over-confident: $|e|\le\sigma$ held in only \NWithinX\ and
+\NWithinY\ of \NTrials\ trials, at the lower edge of what a consistent filter gives (\BinomRange). A post-hoc replay
+of the same logs with larger $\sigma_\beta$ (Fig.~\ref{fig:rsens}; not used to choose $R$) shows that the mean error
+hardly depends on it, \SensUsedErr\,cm with the calibrated value and \SensOneDegErr\,cm with $1^\circ$, and never goes
+below the odometry: a larger $R$ only makes the filter trust a biased sensor less, it cannot remove the bias. The
+lesson for $R$ is to calibrate it on the move (or from the innovations of a calibration drive) and to add the
+geometric uncertainty of the layout, not only the pixel noise.
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_r_sensitivity.png}{0.84\linewidth}{R sensitivity from analysis_extra.py}
+\caption{Post-hoc sensitivity: mean EKF error of the same \NTrials\ logs replayed with different $\sigma_\beta$,
+everything else unchanged. Dotted: the calibrated value used for all results. Dashed: odometry only.}
+\label{fig:rsens}
+\end{figure}
+
+\lead{What would make the camera help.} The bearing becomes useful when odometry drifts: a longer or curved path,
+turns, or a slippery floor. In this layout it would need the bias removed first: a distortion model or a short
+calibration of the bearing over the actual image range, the tag position measured with the same care as the final
+pose, and time-stamped images so that each bearing is applied at the pose where it was taken.
 
 \isub{\faInfoCircle}{Limited number of trials}
 \NTrials\ trials give a rough estimate of the mean errors and an even rougher one of the consistency: the
-fraction within $1\sigma$ has a binomial spread of about $\pm\sqrt{0.68\cdot0.32/N}\approx\pm15$ percentage
-points at $N=10$. All trials share the same tag position, offsets and $\alpha$, so a systematic error in any of
+fraction within $1\sigma$ has a binomial spread of about $\pm\sqrt{0.68\cdot0.32/N}\approx\pm16$ percentage
+points at $N=8$. All trials share the same tag position, offsets and $\alpha$, so a systematic error in any of
 them appears in every trial in the same way and can look like a consistent bias rather than noise.

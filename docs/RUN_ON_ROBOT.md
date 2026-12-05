@@ -20,8 +20,11 @@ Do not `pip install -r requirements.txt` on the ROS PC: pip's numpy 2 breaks `cv
 
 **1. Power on the robot** (router/STA mode as in Phases 2-3), wait for the chime. **T1**, the driver:
 ```bash
-ros2 launch robomaster_ros ep.launch conn_type:=sta video_resolution:=720 chassis_timeout:=0.6 tof_0:=true
+ros2 launch robomaster_ros ep.launch conn_type:=sta video_resolution:=720 chassis_timeout:=0.6 tof_0:=true chassis_twist_to_wheel_speeds:=true
 ```
+`chassis_twist_to_wheel_speeds:=true` is required (2026-12-05): in the default speed mode the chassis firmware holds a gyro
+heading and turned the robot by itself after it had been lifted. Boot the robot on the floor and do not touch it until
+the chime. Run every trial with `scripts/robot/run_trial.sh N` (arm pose, 10 s zero-speed check, then the launch).
 Check in T3: `ros2 topic hz /odom` (≈ 20+ Hz) and `ros2 topic hz /camera/image_color` (≈ 15-30 Hz).
 
 **2. Sign check (2 min).** T2: `ros2 run rm_bearing_ekf tag_detector`. T3: `python3 scripts/sign_check.py`.

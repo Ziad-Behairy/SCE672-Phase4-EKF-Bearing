@@ -45,7 +45,7 @@ $\Delta x=t_x-c_x$, $\Delta y=t_y-c_y$ and $q=\Delta x^2+\Delta y^2$, the expect
   -\dfrac{d\,(\Delta x\cos\theta+\Delta y\sin\theta)}{q}-1\end{bmatrix}.
 \end{equation}
 The measurement comes from the image column $u$ of the tag centre only (no tag pose, no camera intrinsics), with
-the pinhole model and the course value $\alpha=\Alpha$\,px, $u_0=\UZero$\,px for the 1280\,px wide image:
+the pinhole model and $\alpha=\Alpha$\,px, $u_0=\UZero$\,px measured for the 1280\,px wide image (Sec.~\ref{sec:noise}):
 \begin{equation}
   \beta=\arctan\frac{u_0-u}{\alpha}\qquad(\beta>0:\ \text{tag left of the image centre, the same sense as }+y).
 \end{equation}
@@ -71,5 +71,6 @@ is counted. Detections with an AprilTag decision margin below \MinMargin\ are no
 \small\textbf{\color{kfupmdark}\faCheckCircle\ Verification.}
 \code{pytest -q} checks $F$, $G$ and $H$ against central differences (with and without the camera offset), the sign
 of the bearing, that $P$ grows in prediction and shrinks in correction, that the replay reproduces the live filter
-from a recorded message sequence, and that the calibrated $Q$ integrates to the measured odometry spread.
+from a recorded message sequence, and that the odometry increments survive the burst of messages that follows a
+stall of the driver (Sec.~\ref{sec:robust}).
 \end{notebox}

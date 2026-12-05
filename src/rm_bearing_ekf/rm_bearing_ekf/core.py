@@ -74,9 +74,13 @@ class OdomIncrements:
     The driver's +x points away from the camera (drive_sign -1), hence odom_v_sign -1 on this robot.
     """
 
-    def __init__(self, v_sign=-1.0, w_sign=1.0, max_speed=0.40, max_turn=1.50, max_gap=0.50):
+    def __init__(self, v_sign=-1.0, w_sign=1.0, max_jump=0.25, max_dyaw=0.50):
+        # The driver stamps /odom with the PC RECEIVE time, so after a Wi-Fi stall the queued poses arrive in a
+        # burst with near-equal stamps: a speed test (ds/dt) would throw real motion away (2026-12-05, trial 1).
+        # The pose is integrated on the robot, so a difference over a gap is still correct: only an impossible
+        # JUMP between two consecutive messages is a glitch.
         self.v_sign, self.w_sign = float(v_sign), float(w_sign)
-        self.max_speed, self.max_turn, self.max_gap = max_speed, max_turn, max_gap
+        self.max_jump, self.max_dyaw = float(max_jump), float(max_dyaw)
         self.prev = None            # (stamp, x, y, yaw) of the last pose
         self.glitches = 0
         self.n = 0                  # accepted increments
@@ -86,8 +90,8 @@ class OdomIncrements:
 
     @classmethod
     def from_params(cls, drive):
-        return cls(drive['odom_v_sign'], drive['odom_w_sign'], drive['odom_max_speed'], drive['odom_max_turn'],
-                   drive.get('odom_max_gap', 0.5))
+        return cls(drive['odom_v_sign'], drive['odom_w_sign'], drive.get('odom_max_jump', 0.25),
+                   drive.get('odom_max_dyaw', 0.50))
 
     def update(self, stamp, x, y, yaw):
         """One /odom pose. Returns (ds, dtheta) or None (first message, duplicate stamp, or glitch skipped)."""
@@ -95,12 +99,12 @@ class OdomIncrements:
         if prev is None:
             return None
         dt = stamp - prev[0]
-        if dt <= 1e-3:
-            self.prev = prev if dt <= 0 else self.prev     # out-of-order message: keep the older pose
-            return None
+        if dt < 0:
+            self.prev = prev                                 # out-of-order message: keep the older pose
+            return None                                      # (dt ~ 0 is a burst after a stall: still real motion)
         forward = (x - prev[1]) * math.cos(prev[3]) + (y - prev[2]) * math.sin(prev[3])
         dyaw = wrap(yaw - prev[3])
-        if abs(forward) / dt > self.max_speed or abs(dyaw) / dt > self.max_turn or dt > self.max_gap:
+        if abs(forward) > self.max_jump or abs(dyaw) > self.max_dyaw:
             # Impossible for this robot: a pose glitch of the driver (Phase 3 trial 0: -0.72 m/s standing still)
             # or a Wi-Fi reconnect that restarted /odom. Skip the pair; the next message continues from here.
             self.glitches += 1
@@ -109,7 +113,7 @@ class OdomIncrements:
         self.n += 1
         self.travelled += ds
         self.heading = wrap(self.heading + dth)
-        self.speed = ds / dt
+        self.speed = ds / max(dt, 0.05)                # a burst has dt ~ 0
         return ds, dth
 
 

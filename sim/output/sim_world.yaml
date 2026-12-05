@@ -1,0 +1,41 @@
+# TRUE world of the simulation: what a perfect tape would measure. The filter and the scripts never read this file;
+# they get the "taped" values (true + tape error) through scripts/apply_calibration.py, exactly as on the run day.
+# Per-trial randomness (placement, odometry scale, heading drift, glitches, noise) is drawn from the trial seed.
+layout:
+  tag: [2.01, 0.44]          # m, tag centre: the real layout of 2026-12-05 (1.85 m from S + 0.16, 0.44 m left)
+  tag_size: 0.155            # m, black square of the print
+  card_size: 0.25            # m, white card the print is glued on
+  tag_facing_deg: 20         # tag normal turned from "facing the start" toward the path
+  cam_height: 0.30           # m, lens height = tag centre height (vertical tag at camera height)
+robot:
+  cam_offset: -0.007         # m, robot centre -> lens: the real value solved on 2026-12-05 (lens above the centre)
+  front_offset: 0.160
+  rear_offset: 0.160
+camera:                      # the simulated camera is the pinhole model MEASURED on the real robot (no distortion)
+  alpha: 633.6
+  u0: 632.5
+  v0: 360.0
+  width: 1280
+  height: 720
+  fps: 15.0
+  latency_frames: 1          # each image is published one frame after it was taken (~67 ms)
+  pixel_noise: 4.0           # grey levels, sensor noise
+  blur_px_per_mps: 6.0       # horizontal motion blur length per m/s of speed
+chassis:
+  tau: 0.25                  # s, speed loop lag of the chassis (it coasts after the zero command)
+  yaw_disturb_sigma: 0.004   # rad/s, per-trial constant turning disturbance (floor, wheel differences)
+odometry:
+  rate: 10.0                 # Hz, /odom (the real driver at its default chassis rate)
+  scale_day: 0.015           # odometry over-reads distance by 1.5 % on this floor (same every trial)
+  scale_sigma: 0.005         # per-trial variation of the scale
+  noise_m: 0.0003            # m, per-message position noise
+  gyro_bias_sigma: 0.002     # rad/s, per-trial yaw rate bias of the odometry heading
+  glitch_prob: 0.3           # probability of one driver pose glitch in a trial
+  glitch_jump: 0.45          # m
+  start_pose: [0.37, -0.12, 0.05]   # odom frame pose at the start (the driver does not start at 0)
+placement:                   # putting the robot on the marks
+  sigma_xy: 0.004            # m
+  sigma_theta: 0.010         # rad (0.6 deg)
+tape:
+  reading_sigma: 0.002       # m, each final tape reading
+  layout_sigma: 0.004        # m, error of taping the tag position and the offsets (fixed for the whole day)

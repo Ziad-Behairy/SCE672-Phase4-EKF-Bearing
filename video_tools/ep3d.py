@@ -95,7 +95,7 @@ class EPScene:
         self.tag, self.L, self.front = (float(tag[0]), float(tag[1])), float(path_length), float(front)
         desc = description_dir()
         urdf = yourdfpy.URDF.load(str(HERE / 'robomaster_ep.urdf'),
-                                  filename_handler=lambda f: str(desc / f.replace('package://robomaster_description/', '')),
+                                  filename_handler=lambda fname, **_: str(desc / fname.replace('package://robomaster_description/', '')),
                                   build_scene_graph=True, load_meshes=True)
         joints = json.loads((HERE / 'ep_joint_states_saved_arm_pose.json').read_text())
         urdf.update_cfg({k: v for k, v in joints.items() if k in urdf.actuated_joint_names})

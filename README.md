@@ -3,7 +3,7 @@
 Ziad Aboelkhir, KFUPM, Advanced Robotics (SCE-672), Prof. Aamer Iqbal Bhatti. DJI RoboMaster EP Core, Ubuntu 24.04, ROS 2 Jazzy.
 
 **Repository:** https://github.com/Ziad-Behairy/SCE672-Phase4-EKF-Bearing
-**Video:** [VIDEO-LINK-TBD]
+**Video:** [results/video/phase4_demo.mp4](results/video/phase4_demo.mp4)
 
 The robot drives 1.20 m in a straight line past a fixed tag beside its path. An EKF estimates its pose
 (x, y, heading): prediction from the motion model with odometry increments, correction from the camera bearing
@@ -13,6 +13,20 @@ the robot: heading is held on the odometry yaw, so the camera stays an independe
 - Kalman gain (13A.4): `K = P H^T / (H P H^T + R)`
 - Covariance correction (13A.5): `P = (I - K H) P`
 - Covariance propagation (13B.3): `P = F P F^T + G Q G^T`
+
+## Results (8 trials on the real robot, 2026-12-05/06)
+| | odometry only | EKF |
+|---|---:|---:|
+| mean final position error | 0.86 cm | 1.28 cm |
+| along-track bias (mean $e_x$) | +0.69 cm | +0.99 cm (all 8 > 0) |
+| $\lvert e\rvert \le 1\sigma$ (x / y) | | 4 / 4 of 8 |
+
+Camera measured on the robot: alpha = 633.6 px, u0 = 632.5 px (course value 905 px rejected). The odometry was already
+within about 1 cm, and the bearing carried a small systematic bias while driving, so the EKF was not better than
+odometry here; a simulation with the real robot model and the same code reproduced this (odometry
+2.67 cm, EKF 3.12 cm, `sim/output/`). Full analysis: `report/main.pdf`.
+Four robustness fixes found on the robot (driver blocking on `cmd_vel`, stall watchdog, burst-safe glitch guard,
+wheel-speed mode against the chassis gyro heading hold) are described in the report, Section 3.1.
 
 ## Layout
 ```
@@ -31,7 +45,8 @@ run_all.sh            after the trials: replay -> fill report -> PDF -> Overleaf
 python3 -m pytest -q                 # filter, drive-node logic, script maths (no ROS needed)
 python3 scripts/replay.py --demo     # pipeline check on synthetic trials (marked DEMO; delete them afterwards)
 ```
-On the robot: start with [docs/START_LINUX.md](docs/START_LINUX.md), then follow [docs/RUN_ON_ROBOT.md](docs/RUN_ON_ROBOT.md). After the trials, one command:
+On the robot: start with [docs/START_LINUX.md](docs/START_LINUX.md), then follow [docs/RUN_ON_ROBOT.md](docs/RUN_ON_ROBOT.md);
+run each trial with `scripts/robot/run_trial.sh N`. After the trials, one command:
 ```bash
 ./run_all.sh                         # results/table.md, figures, report/main.pdf, report/overleaf_upload.zip, video
 ```

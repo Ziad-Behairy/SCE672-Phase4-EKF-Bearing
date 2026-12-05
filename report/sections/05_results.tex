@@ -29,10 +29,41 @@ positions ($+$) and the tag (red square).}
 \label{fig:traj}
 \end{figure}
 
+\begin{figure}[H]
+\centering
+\figOrPH{fig_endzoom.png}{0.92\linewidth}{end zoom from analysis_extra.py}
+\caption{End of the drive, zoomed (cm). Tape ($+$), odometry only (orange) and EKF (blue) for every trial, with the
+EKF $1\sigma$ ellipse from the final $P$; thin lines join each estimate to its tape point. The EKF errors point
+mostly along $+x$ and, in four trials, about 1\,cm sideways.}
+\label{fig:endzoom}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_errors.png}{0.86\linewidth}{error bars from analysis_extra.py}
+\caption{Final position error per trial, odometry only and EKF, with the means (dashed).}
+\label{fig:errors}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}lrr@{}}
+\rowcolor{kfupm}\hd{Error component (cm), 8 trials} & \hd{odometry only} & \hd{EKF}\\
+mean $e_x$ (along the path, + = too far) & \ExMeanOdo & \ExMeanEKF\\
+std $e_x$ & \ExStdOdo & \ExStdEKF\\
+trials with $e_x>0$ & \NExPosOdo\ of 8 & \NExPosEKF\ of 8\\
+RMS $e_y$ (across the path) & \EyRmsOdo & \EyRmsEKF\\
+\end{tabular}
+\caption{Error components. Along the path both estimates read long, the EKF in every trial; across the path the
+odometry was almost exact and the EKF added up to 1\,cm.}
+\label{tab:components}
+\end{table}
+
 \isub{\faBalanceScale}{Consistency of the errors with the EKF one-sigma}
 For each trial, each coordinate error of the EKF is compared with its own one-sigma from $P$
 (Fig.~\ref{fig:cons}). \ConsistencySentence\ The RMS errors were \RmsEx\,cm in $x$ and \RmsEy\,cm in $y$, against
-mean one-sigmas of \MeanSigX\,cm and \MeanSigY\,cm. The mean normalised innovation of the accepted bearings was
+mean one-sigmas of \MeanSigX\,cm and \MeanSigY\,cm. The mean normalised innovation of the camera readings was
 \MeanNIS\ (1 if $R$ and $P$ describe the bearing residuals correctly).
 
 \begin{figure}[H]

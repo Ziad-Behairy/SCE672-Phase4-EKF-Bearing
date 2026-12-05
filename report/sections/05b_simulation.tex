@@ -1,0 +1,62 @@
+%============================ 5b. SIMULATION ==================================
+\isec{\faDesktop}{Simulation with the real robot model}
+\label{sec:sim}
+
+The same software was run on a simulated robot (\code{sim/robomaster_sim.py}, \code{sim/sim_day.py}): the real
+\code{tag_detector}, \code{drive_node}, launch file and every script, with only the robot replaced. The simulated
+world is the robot \emph{as measured on the day}: camera $\alpha=633.6$\,px and $u_0=632.5$\,px (pinhole, no lens
+distortion), lens at $-0.007$\,m, tag at $(2.01,\,0.44)$\,m, \code{/odom} at 10\,Hz, with an odometry scale error,
+a gyro bias, start-placement errors, image noise, motion blur and one frame of image latency drawn per trial. The
+camera images are rendered from the true pose, so the detector works on real pixels. The simulated day followed the
+same procedure, including the three odometry calibration drives that were skipped on the robot, then 8 trials.
+All results are marked SIMULATION and kept apart from the real data (\code{sim/output/}).
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_dash_sim.png}{0.88\linewidth}{simulation dashboard}\\[4pt]
+\figOrPH{fig_dash_real.png}{0.88\linewidth}{real dashboard}
+\caption{Video frames, same layout. Top: simulation (rendered camera image, the real EP model in 3D at the EKF
+pose). Bottom: the real robot (its camera image with the detected tag, filmed demonstration run). The panels show the
+robot's camera with the bearing, the 3D replay, the top view with the bearing ray and the filter state.}
+\label{fig:dash}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}lrr@{}}
+\rowcolor{kfupm}\hd{8 trials each} & \hd{real robot} & \hd{simulation}\\
+alpha check result & 633.6\,px (both sides + start bearing) & 632.8\,px (true 633.6)\\
+$Q$: $k_s$ & 0.030 (Phase 3) & 0.167 (three calibration drives)\\
+mean error, odometry only & \MeanErrOdo\,cm & 2.67\,cm\\
+mean error, EKF & \MeanErrEKF\,cm & 3.12\,cm\\
+EKF closer than odometry & \NEkfBetter\ of 8 & 2 of 8\\
+mean $e_x$ of the EKF & \ExMeanEKF\,cm & +2.30\,cm\\
+$|e_x|\le\sigma_x$ / $|e_y|\le\sigma_y$ & \NWithinX\,/\,\NWithinY\ of 8 & 4\,/\,0 of 8\\
+readings rejected by the gate & \PctGated\,\% & 27\,\%\\
+spread of the innovations & \InnovStdAll$^\circ$ & 0.40$^\circ$\\
+\end{tabular}
+\caption{Real robot and simulation side by side, both against their tape readings (in the simulation: the true
+final pose plus a simulated tape error). The geometry replay below uses the true pose.}
+\label{tab:sim}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_sim_endzoom.png}{0.49\linewidth}{simulation end zoom}\hfill
+\figOrPH{fig_sim_errors.png}{0.49\linewidth}{simulation errors}
+\caption{Simulation, same plots as Figs.~\ref{fig:endzoom} and \ref{fig:errors}: end of the drive (cm) and the
+final error per trial.}
+\label{fig:simplots}
+\end{figure}
+
+\lead{What the simulation adds.} (i) The alpha check recovers the simulated camera (632.8 against 633.6\,px), which
+supports the method used on the robot. (ii) The simulation reproduces the real pattern: the EKF is not better than
+odometry, its along-track error has the same sign in 7 of 8 trials, the innovations are several times
+$\sigma_\beta$, and the filter is over-confident. (iii) Since the simulator knows the truth, the trials could be
+replayed with the \emph{exact} tag position and camera offset instead of the taped ones: the mean EKF error only
+went from 3.05 to 2.95\,cm against the true final pose (odometry 2.60\,cm). In the simulation the geometry error is therefore not what holds the
+EKF back. What remains are the effects the simulator does model and the parked calibration of $R$ does not: the
+image latency and motion blur while driving, which bias every bearing in the same direction, and the start-heading
+error that a bearing alone separates only slowly from a lateral offset. The simulation has no lens distortion, so
+on the real robot that adds to these.

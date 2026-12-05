@@ -22,6 +22,7 @@ done
 
 echo "== 1/5 replay: table and figures"
 $PY scripts/replay.py
+$PY scripts/analysis_extra.py
 
 echo "== 2/5 fill the report"
 $PY scripts/fill_report.py --no-zip

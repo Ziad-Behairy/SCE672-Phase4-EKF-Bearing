@@ -2,68 +2,70 @@
 \isec{\faSlidersH}{Noise covariances $Q$ and $R$, and how they were chosen}
 \label{sec:noise}
 
-$Q$ and $R$ were set from calibration runs only, before trial 1, and were not changed afterwards. They were never
-tuned on the trial errors.
+$Q$, $R$ and the camera model were fixed before trial~1 and not changed afterwards. They were never tuned on the
+trial errors; the post-hoc checks at the end of this section and in Section~\ref{sec:discussion} only report how
+the result depends on them.
 
 \begin{table}[H]
 \centering\small
 \rowcolors{2}{kfupmlight}{white}
-\begin{tabular}{@{}llll@{}}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.6cm}X@{}}
 \rowcolor{kfupm}\hd{Quantity} & \hd{Value used} & \hd{Enters as} & \hd{Source}\\
-$k_s$ (\code{sigma_ds_per_m}) & \SigmaDsPerM & $Q_{11}=(k_s|\Delta s|)^2$ & three taped drives\QStatus\\
-$k_\theta$ (\code{sigma_dth_per_m}) & \SigmaDthPerM\,rad/m & $Q_{22}=(k_\theta|\Delta s|)^2+\sigma_{fl}^2$ & same drives\\
-$\sigma_\beta$ (\code{sigma_bearing}) & \SigmaBearing\,rad (\SigmaBearingDeg$^\circ$) & $R=\sigma_\beta^2=\RValue$\,rad$^2$ & parked frames\RStatus\\
-$\alpha$ & \Alpha\,px & $\beta=\arctan((u_0-u)/\alpha)$ & course value, checked\\
-\end{tabular}
+$k_s$ (\code{sigma_ds_per_m}) & \SigmaDsPerM & $Q_{11}=(k_s|\Delta s|)^2$ & Phase~3 odometry error (2.8\,\%/m), not
+  re-calibrated\\
+$k_\theta$ (\code{sigma_dth_per_m}) & \SigmaDthPerM\,rad/m & $Q_{22}=(k_\theta|\Delta s|)^2+\sigma_{fl}^2$ & design
+  value, not re-calibrated\\
+$\sigma_\beta$ (\code{sigma_bearing}) & \SigmaBearing\,rad (\SigmaBearingDeg$^\circ$) & $R=\sigma_\beta^2=\RValue$\,rad$^2$ &
+  \BearN\ parked frames, one-pixel floor\\
+$\alpha$, $u_0$ & \Alpha\,px, \UZero\,px & $\beta=\arctan((u_0-u)/\alpha)$ & taped alpha check, both sides, plus the
+  start bearing\\
+\end{tabularx}
 \caption{Values in the filter for all trials.}
 \label{tab:qr}
 \end{table}
 
-\isub{\faCamera}{Camera alpha check}
-The course value $\alpha=905$\,px was not taken on trust: Phase 2's \code{camera_info} had $f_x=628.6$\,px at the
-same resolution. With the tag taped at \AlphaCheckPos\ of the lens, \AlphaN\ frames gave
-$\alpha=(640-\bar u)/(\text{left}/\text{forward})=\AlphaMeasured$\,px, \AlphaDiffPct\,\% from the course value:
-\AlphaVerdict. A wrong $\alpha$ would scale every bearing.
+\isub{\faCamera}{Camera model: $\alpha$ and $u_0$}
+The course value $\alpha=905$\,px was not taken on trust, since Phase~2's \code{camera_info} had $f_x=628.6$\,px at
+the same resolution. The tag was taped 0.40\,m to the left and then 0.40\,m to the right of the robot axis, 1.00\,m
+ahead, and 100 frames were averaged at each side: $u=415.2$\,px and $849.7$\,px (std 0.1\,px).
+\begin{itemize}
+  \item \textbf{$u_0$.} The two sides are symmetric about the true image centre, so $u_0=(415.2+849.7)/2=632.5$\,px,
+        not 640. With 640 every bearing would carry a constant bias of $7.5/\alpha\approx0.7^\circ$; this was also
+        seen on the robot as a $0.8^\circ$ offset at the start pose before the correction.
+  \item \textbf{$\alpha$ and the camera offset $d$.} The 1.00\,m had been taped from the chassis front, because the
+        lens position was not yet known (the lens sits on the gripper arm). With $c$ the set-back of the lens behind
+        the chassis front, the check gives $217.3/\alpha=0.40/(1.00+c)$, and the tag seen from the start pose,
+        1.84\,m ahead of the front and 0.44\,m to the left, gives $138.9/\alpha=0.44/(1.84+c)$. Solving both:
+        $c=0.167$\,m and $\alpha=\Alpha$\,px, so the lens is $d=0.16-c=\CamOffset$\,m from the robot centre.
+  \item \textbf{Independent confirmation.} With these values the AprilTag pose (which uses $\alpha$ and the tag
+        size, not the column alone) puts the tag 2.02--2.05\,m from the lens, against 2.05--2.06\,m from the tape; $\alpha$ agrees
+        with Phase~2's $f_x$ within 1\,\%, and Phase~3's range calibration had also found the lens about 0.14\,m
+        behind the chassis front. The course value 905\,px is 43\,\% off and would have scaled every bearing by
+        about 0.7.
+\end{itemize}
+The camera arm moves the lens: its pose was read from the driver, and the same arm pose (end effector
+$x=0.123$\,m, $z=0.067$\,m) is restored before every trial.
 
 \isub{\faEye}{Measurement noise $R$}
 With the robot parked on the start marks and the tag at its trial position, \BearN\ frames were recorded at
 \BearRate\ frames/s (\code{scripts/calib_bearing.py}). The robot does not move, so the spread of $\beta$ is the
-measurement noise: std$(\beta)=\BearStd$\,rad (std$(u)=\BearUStd$\,px). One pixel of the column corresponds to
-$1/\alpha=\BearFloor$\,rad, used as a floor; \BearFloorUsed, giving $\sigma_\beta=\SigmaBearing$\,rad.
-This $R$ covers the pixel noise of a still image only; motion blur and the systematic errors of
-Section~\ref{sec:discussion} come on top.
+measurement noise: std$(\beta)=\BearStd$\,rad (std$(u)=\BearUStd$\,px), well below one pixel. One pixel of the
+column corresponds to $1/\alpha=\BearFloor$\,rad, used as a floor, giving $\sigma_\beta=\SigmaBearing$\,rad
+(\SigmaBearingDeg$^\circ$). This $R$ is the noise of a still image only; latency, motion blur and the geometry
+errors of Section~\ref{sec:discussion} come on top, and the innovations of the trials show by how much
+(Fig.~\ref{fig:innov}).
 
 \isub{\faRoad}{Odometry noise $Q$}
-The robot made \OdoN\ straight drives of the trial length (mean \OdoDist\,m) with the same node and speed profile,
-without using the tag (\code{scripts/calib_odom.py}); after each one the final position was taped.
+The planned calibration drives (\code{scripts/calib_odom.py}) were not run on the day: the time went into the four
+robustness fixes of Section~\ref{sec:robust}. $Q$ therefore keeps the values set in advance: $k_s=\SigmaDsPerM$ from
+the Phase~3 odometry-only error on the same robot and floor (mean 1.98\,cm over 0.70\,m, about 2.8\,\%/m), and
+$k_\theta=\SigmaDthPerM$\,rad/m as a design value. $Q$ is added at every odometry step, so the predicted variance of
+the final position grows like a random walk, $\mathrm{var}(e_\parallel)\approx\sigma_{x,0}^2+k_s^2\sum_i\Delta s_i^2$.
 
-\begin{table}[H]
-\centering\small
-\rowcolors{2}{kfupmlight}{white}
-\begin{tabular}{@{}crrrrrrr@{}}
-\rowcolor{kfupm}\hd{Drive} & \hd{odom $x$} & \hd{odom $y$} & \hd{tape $x$} & \hd{tape $y$} & \hd{$e_\parallel$ (cm)} &
-  \hd{$e_\perp$ (cm)} & \hd{steps}\\
-\tableinput{generated/table_odom.tex}
-\end{tabular}
-\caption{Calibration drives (m). $e_\parallel$, $e_\perp$: tape minus odometry along and across the path. Raw
-numbers: \code{data/calibration/odom_drives.csv}.}
-\label{tab:odomcal}
-\end{table}
-
-Along the path the error was \OdoBiasAlong\,cm on average with an RMS of \OdoRmsAlong\,cm; across it,
-\OdoBiasLat\,cm and \OdoRmsLat\,cm.
-
-\lead{From the drive spread to $Q$.} $Q_k$ is added at every odometry step, so over a drive the variances
-add up like a random walk: $\mathrm{var}(e_\parallel)=k_s^2\sum_i\Delta s_i^2$ and, through the heading,
-$\mathrm{var}(e_\perp)=\sum_i(k_\theta^2\Delta s_i^2+\sigma_{fl}^2)R_i^2$, with $R_i$ the distance still to drive
-after step $i$. The gains were therefore chosen so that these sums, taken over the logged increments of the drives,
-equal the measured RMS:
-\[
-  k_s=\frac{\mathrm{RMS}(e_\parallel)}{\sqrt{\sum_i\Delta s_i^2}},\qquad
-  k_\theta=\sqrt{\frac{\mathrm{RMS}(e_\perp)^2-\sigma_{fl}^2\sum_iR_i^2}{\sum_i\Delta s_i^2R_i^2}} .
-\]
-The naive per-metre value $\mathrm{RMS}(e_\parallel)/L=\OdoLiteral$ would have made the predicted end-of-drive
-uncertainty about $\sqrt{L/\Delta s}$ times too small ($k_s$ is \OdoRatio\ times larger), because independent
-per-step errors partly cancel while the real odometry error does not. A unit test feeds the calibrated $Q$ through
-the filter and recovers the measured RMS. All the lateral error was attributed to odometry, which also contains
-the start-heading placement error; $Q_{22}$ is therefore on the safe (larger) side.
+\lead{Check against the trials (after the fact).} Running only the prediction over the logged increments of the
+eight trials gives an odometry-only one-sigma of 1.10\,cm along the path (0.46\,cm from $Q$, the rest from the
+start placement $P_0$). The odometry-only errors measured with the tape had a standard deviation of
+\ExStdOdo\,cm and an RMS of \RmsErrOdo\,cm: the along-track part of $Q$ and $P_0$ is of the right size. Across the
+path the prediction is 4.4\,cm, dominated by the $2^\circ$ heading uncertainty of $P_0$ over 1.2\,m, while the
+measured odometry lateral error was only \EyRmsOdo\,cm RMS, because the start heading was aligned to better than
+$0.5^\circ$. The lateral uncertainty is therefore on the safe (large) side; this was not changed after the trials.

@@ -166,3 +166,21 @@ def test_package_xml_is_valid_xml_and_ament_python():
     doc = xml.dom.minidom.parse(str(PKG / 'package.xml'))
     assert doc.getElementsByTagName('name')[0].firstChild.data == 'rm_bearing_ekf'
     assert doc.getElementsByTagName('build_type')[0].firstChild.data == 'ament_python'
+
+
+def test_stall_burst_keeps_the_distance():
+    """2026-12-05 on the robot: /odom stalls, then the queued poses arrive in a burst stamped with the PC receive
+    time (dt ~ 1 ms). The distance driven during the stall must still be counted, not thrown away as glitches."""
+    msgs = recorded_drive()
+    burst = []
+    for k, m in enumerate(msgs):
+        if 20 <= k < 40:                                    # 1 s of poses delivered in a burst 1 ms apart
+            t = 101.0 + 0.001 * (k - 20)
+            m = odom_msg(t + 0.0, m.pose.pose.position.x, m.pose.pose.position.y, 0.3)
+        elif k >= 40:
+            sec = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9 + 0.1
+            m = odom_msg(sec, m.pose.pose.position.x, m.pose.pose.position.y, 0.3)
+        burst.append(m)
+    odo, _, _ = feed(burst)
+    assert odo.glitches == 0
+    assert abs(odo.travelled - 59 * 0.15 * 0.05) < 1e-6

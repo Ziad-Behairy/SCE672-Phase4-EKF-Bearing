@@ -1,0 +1,110 @@
+{
+  "trial": 1,
+  "calibration_drive": false,
+  "valid": true,
+  "stop_reason": "path_length reached",
+  "path_length": 1.2,
+  "odom_only_final": [
+    1.2016647937108358,
+    -0.00012184946470791316,
+    0.006283185307179579
+  ],
+  "odom_travelled": 1.2016724234294784,
+  "stall_pauses": 0,
+  "ekf_final": [
+    1.1990644477972043,
+    -0.00031577334144736527,
+    0.008212183552786552
+  ],
+  "ekf_sigma_final": [
+    0.01031552783619765,
+    0.004827333472590326,
+    0.005549216006876828
+  ],
+  "P_final": [
+    [
+      0.00010641011453936858,
+      1.9763936702977187e-05,
+      2.831883304818742e-05
+    ],
+    [
+      1.9763936702977177e-05,
+      2.3303148455590974e-05,
+      -1.3755639147279528e-05
+    ],
+    [
+      2.831883304818742e-05,
+      -1.3755639147279528e-05,
+      3.079379829097801e-05
+    ]
+  ],
+  "K_last_accepted": [
+    0.3336337996678313,
+    0.07742901114165365,
+    -0.21781010889703703
+  ],
+  "n_odom_increments": 137,
+  "n_odom_glitches": 0,
+  "n_cam": 147,
+  "n_cam_gated": 75,
+  "t_start_unix": 1796508447.5237875,
+  "drive_time_s": 12.751631498336792,
+  "params": {
+    "path_length": 1.2,
+    "tag": [
+      2.01,
+      0.44
+    ],
+    "robot": {
+      "cam_offset": -0.007,
+      "front_offset": 0.16,
+      "rear_offset": 0.16
+    },
+    "camera": {
+      "alpha": 633.6,
+      "u0": 632.5,
+      "width": 1280
+    },
+    "start": {
+      "sigma_xy": 0.01,
+      "sigma_theta": 0.035
+    },
+    "noise": {
+      "sigma_ds_per_m": 0.03,
+      "sigma_dth_per_m": 0.05,
+      "sigma_bearing": 0.00157828,
+      "gate": 6.63
+    },
+    "detector": {
+      "target_id": 3,
+      "rate": 15.0,
+      "quad_decimate": 1.0,
+      "min_decision_margin": 20.0,
+      "image_topic": "camera/image_color"
+    },
+    "drive": {
+      "control_rate": 20.0,
+      "drive_sign": -1.0,
+      "odom_v_sign": -1.0,
+      "odom_w_sign": 1.0,
+      "odom_max_jump": 0.25,
+      "odom_max_dyaw": 0.5,
+      "odom_stale": 0.3,
+      "cmd_keepalive": 0.3,
+      "max_speed": 0.15,
+      "min_speed": 0.07,
+      "max_accel": 0.25,
+      "slowdown_gain": 0.6,
+      "heading_gain": 1.0,
+      "max_turn_rate": 0.3,
+      "fixes_before_start": 10,
+      "wait_limit": 15.0,
+      "stop_time": 1.0,
+      "stop_speed": 0.01,
+      "settle_time": 2.0,
+      "tof_stop": 0.3,
+      "tof_ignore_below": 0.02,
+      "drive_limit": 30.0
+    }
+  }
+}

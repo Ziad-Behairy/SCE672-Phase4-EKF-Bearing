@@ -1,0 +1,75 @@
+{
+  "applied": {
+    "tag": {
+      "value": "[2.007, 0.439]",
+      "time": "2026-12-06 00:58:05"
+    },
+    "robot.cam_offset": {
+      "value": "-0.004",
+      "time": "2026-12-06 00:58:05"
+    },
+    "robot.front_offset": {
+      "value": "0.161",
+      "time": "2026-12-06 00:58:05"
+    },
+    "robot.rear_offset": {
+      "value": "0.157",
+      "time": "2026-12-06 00:58:05"
+    },
+    "noise.sigma_bearing": {
+      "value": "0.00157828",
+      "time": "2026-12-06 01:00:29"
+    },
+    "noise.sigma_ds_per_m": {
+      "value": "0.167116",
+      "time": "2026-12-06 01:00:29"
+    },
+    "noise.sigma_dth_per_m": {
+      "value": "0.324569",
+      "time": "2026-12-06 01:00:29"
+    }
+  },
+  "alpha_check": {
+    "time": "2026-12-06 00:58:32",
+    "forward": 1.0,
+    "left": 0.4,
+    "n": 100,
+    "u_mean": 379.38474379493414,
+    "u_std": 0.02423718465417232,
+    "alpha_measured": 632.7881405126647,
+    "alpha_config": 633.6,
+    "fx_phase2": 628.6
+  },
+  "bearing": {
+    "time": "2026-12-06 00:59:21",
+    "n": 300,
+    "rate_hz": 11.077674707910074,
+    "u_mean": 490.76643991525964,
+    "u_std": 0.006202140744030452,
+    "beta_mean": 0.2200725913208005,
+    "beta_std": 9.322246704107355e-06,
+    "floor": 0.0015782828282828283,
+    "sigma_bearing": 0.0015782828282828283,
+    "alpha": 633.6,
+    "margin_min": 117.67160034179688,
+    "margin_max": 119.76130676269531
+  },
+  "odom": {
+    "time": "2026-12-06 01:00:29",
+    "n_drives": 3,
+    "mean_distance": 1.2139333333333333,
+    "bias_along": -0.004996666666666667,
+    "rms_along": 0.02275484783513175,
+    "bias_lateral": -0.011946666666666666,
+    "rms_lateral": 0.03161966371316009,
+    "mean_sum_ds2": 0.018539985566666667,
+    "mean_sum_ds2_R2": 0.009486401263333333,
+    "subtract_start": false,
+    "sigma_ds_per_m": 0.16711646474294786,
+    "sigma_dth_per_m": 0.3245688374582703,
+    "literal_along_per_m": 0.018744726098466488,
+    "literal_lateral_per_m": 0.026047281876951035,
+    "check_end_sigma_along": 0.02275484783513175,
+    "check_end_sigma_lateral": 0.03161966371316009
+  }
+}

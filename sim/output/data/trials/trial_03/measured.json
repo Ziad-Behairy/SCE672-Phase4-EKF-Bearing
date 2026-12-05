@@ -1,0 +1,15 @@
+{
+  "time": "2026-12-06 01:01:24",
+  "note": "SIMULATION: tape readings = simulated truth + 2 mm noise",
+  "method": "front-rear",
+  "raw": {
+    "x_front": 1.2367,
+    "y_front": -0.0016,
+    "y_rear": -0.0008,
+    "front_offset": 0.161,
+    "rear_offset": 0.157
+  },
+  "theta_tape": -0.00251572592405937,
+  "x": 1.2367005094743238,
+  "y": -0.0011949685534591195
+}

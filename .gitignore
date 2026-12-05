@@ -10,7 +10,8 @@ log/
 # camera frames saved for the video (large, regenerated on the robot PC)
 data/frames/
 # rendered video and LaTeX build products
-results/video/
+results/video/*
+!results/video/phase4_demo.mp4
 report/*.aux
 report/*.log
 report/*.out
@@ -18,3 +19,4 @@ report/*.toc
 report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
+video_input/

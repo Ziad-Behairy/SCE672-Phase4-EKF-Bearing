@@ -27,7 +27,9 @@ from ekf_bearing.params import load_params  # noqa: E402
 
 REPORT = ROOT / 'report'
 GEN = REPORT / 'generated'
-FIGS = ['fig_trajectories.png', 'fig_gain_optional.png', 'fig_consistency.png']
+FIGS = ['fig_trajectories.png', 'fig_gain_optional.png', 'fig_consistency.png', 'fig_errors.png', 'fig_endzoom.png',
+        'fig_innovations.png', 'fig_r_sensitivity.png', 'fig_sim_endzoom.png', 'fig_sim_errors.png',
+        'fig_dash_sim.png', 'fig_dash_real.png']
 
 
 def ph(what):

@@ -9,8 +9,8 @@ Kalman Filter (EKF) estimates the pose $\mathbf{x}=(x,y,\theta)$ during the whol
   \item \textbf{Prediction} with the motion model, driven by the odometry increments $(\Delta s,\Delta\theta)$ between
         two \code{/odom} messages, and covariance propagation through the motion (13B.3).
   \item \textbf{Correction} with the camera: the image column $u$ of the tag centre gives the bearing
-        $\beta=\arctan\big((u_0-u)/\alpha\big)$ to the tag, with the course value $\alpha$ for the 1280-pixel-wide
-        stream; Kalman gain (13A.4) and covariance correction $P=(I-KH)P$ (13A.5).
+        $\beta=\arctan\big((u_0-u)/\alpha\big)$ to the tag, with $\alpha$ and $u_0$ measured on the robot for the
+        1280-pixel-wide stream (the course value $\alpha=905$\,px was checked and rejected); Kalman gain (13A.4) and covariance correction $P=(I-KH)P$ (13A.5).
 \end{itemize}
 
 The camera is kept an \emph{independent} sensor: the robot holds its heading on the odometry yaw and stops on the

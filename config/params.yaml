@@ -4,22 +4,22 @@
 # Values marked MEASURE are placeholders until run day. scripts/apply_calibration.py writes the measured values
 # into this file (and prints the diff), so it is never edited by hand on the day.
 path_length: 1.20            # m, commanded straight drive (odometry distance at which the drive stops)
-tag: [2.00, 0.45]            # m, tag centre (vertical tag, beside the path, ahead). MEASURE with tape on the day
+tag: [2.010, 0.440]            # m, tag centre (vertical tag, beside the path, ahead). measured 2026-12-05 with tape on the day
 robot:
-  cam_offset: 0.12           # m, robot centre -> camera lens, along x. MEASURE (Phase 3 used front_offset 0.16 to the chassis front)
-  front_offset: 0.16         # m, robot centre -> chassis front edge (Phase 3 value). MEASURE
-  rear_offset: 0.16          # m, robot centre -> chassis rear edge. MEASURE (only used by add_measurement.py --front-rear)
+  cam_offset: -0.007           # m, robot centre -> camera lens, along x. Solved from the alpha check + the tag seen from S (2026-12-05): lens 0.167 m behind the chassis front, i.e. at the robot centre. Agrees with Phase 3 range_offset -0.137 m. Arm at the Phase 3 pose (log/arm_home.sh)
+  front_offset: 0.160         # m, robot centre -> chassis front edge. DJI EP length 320 mm / 2 (Phase 3 value)
+  rear_offset: 0.160          # m, robot centre -> chassis rear edge. DJI EP length 320 mm / 2 (only used by add_measurement.py --front-rear)
 camera:
-  alpha: 905.0               # px, course value for the 1280x720 stream (no own calibration). CHECK: scripts/check_alpha.py
-  u0: 640.0
+  alpha: 633.6               # px, MEASURED: alpha check (tag 0.40 m left/right, 1.00 m ahead of the CHASSIS FRONT) solved together with the tag seen from S; camera range then matches the tape (2.05 m). Agrees with Phase 2 fx 628.6 and Phase 3 range scale. Course value 905 rejected
+  u0: 632.5                  # px, image centre MEASURED with check_alpha.py: midpoint of u at +0.40 m (415.2) and -0.40 m (849.7). 640 gave a 0.8 deg bias
   width: 1280
 start:
   sigma_xy: 0.01             # m, placement accuracy on the tape marks
   sigma_theta: 0.035         # rad (~2 deg), heading placement accuracy
 noise:
-  sigma_ds_per_m: 0.03       # MEASURE (scripts/calib_odom.py): Q[0,0] = (k_s |ds|)^2 per odometry step
-  sigma_dth_per_m: 0.05      # MEASURE (scripts/calib_odom.py): Q[1,1] = (k_th |ds|)^2 + floor^2 per odometry step
-  sigma_bearing: 0.004       # rad, MEASURE (scripts/calib_bearing.py): std of the bearing over >=200 parked frames, floor 1/alpha
+  sigma_ds_per_m: 0.03       # NOT calibrated (calib_odom skipped). Basis: Phase 3 wheels-only MAE 1.98 cm over 0.70 m = 2.8 %/m. Q[0,0] = (k_s |ds|)^2 per odometry step
+  sigma_dth_per_m: 0.05      # NOT calibrated (calib_odom skipped), default value. Q[1,1] = (k_th |ds|)^2 + floor^2 per odometry step
+  sigma_bearing: 0.00157828       # rad, measured 2026-12-05 (scripts/calib_bearing.py): std of the bearing over >=200 parked frames, floor 1/alpha
   gate: 6.63                 # chi-square 99 %, one number; null to turn off
 
 # ---------------------------------------------------------------- ROS 2 nodes (src/rm_bearing_ekf)
@@ -36,12 +36,13 @@ drive:
   odom_v_sign: -1.0          # odometry forward increment must be + when the robot moves toward the camera side
   odom_w_sign: 1.0           # dtheta + = CCW seen from above
   # odometry from /odom POSE differences (Phase 3, 2026-11-15: twist lags and over-reads), with the glitch guard
-  odom_max_speed: 0.40       # m/s, a faster pose step is a driver glitch and is skipped
-  odom_max_turn: 1.50        # rad/s, same
-  odom_max_gap: 0.50         # s, a longer gap between /odom messages (Wi-Fi reconnect) is skipped
+  odom_max_jump: 0.25        # m, a bigger pose jump between two consecutive /odom messages is a driver glitch (skipped). Not a speed test: /odom stamps are PC receive times, bursts after a stall have dt ~ 0
+  odom_max_dyaw: 0.50        # rad, same for the yaw
+  odom_stale: 0.30           # s, no /odom for this long while driving -> hold still until it returns (watchdog)
+  cmd_keepalive: 0.30        # s, cmd_vel at most every 0.3 s (3.3 Hz, < chassis_timeout 0.6, a stop goes out at once): the driver blocks on every cmd_vel (20 Hz froze /odom)
   # speed profile
   max_speed: 0.15            # m/s
-  min_speed: 0.03            # m/s, the chassis hardly moves below this
+  min_speed: 0.07            # m/s. Wheel mode (chassis_twist_to_wheel_speeds): the wheels stalled below ~0.045 m/s (8 rpm) at 1.13 m on 2026-12-06
   max_accel: 0.25            # m/s^2, gentle ramp, no wheel slip
   slowdown_gain: 0.6         # 1/s, target speed = gain * distance still to go
   # heading hold on the ODOMETRY yaw only (the tag never steers: the camera stays an independent sensor)
@@ -54,6 +55,6 @@ drive:
   stop_speed: 0.01           # m/s, "standing still" threshold in STOP
   settle_time: 2.0           # s standing still before the final reading
   # safety (only the normal stop on path_length makes a valid trial)
-  tof_stop: 0.15             # m, front ToF (range_0)
+  tof_stop: 0.30             # m, front ToF (range_0). Raised from 0.15 on 2026-12-05 for margin (trial 1 had to be lifted near the wall)
   tof_ignore_below: 0.02     # m, the ToF reports ~0 when it has no echo
   drive_limit: 30.0          # s

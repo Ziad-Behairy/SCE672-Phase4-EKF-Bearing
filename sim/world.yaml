@@ -2,18 +2,18 @@
 # they get the "taped" values (true + tape error) through scripts/apply_calibration.py, exactly as on the run day.
 # Per-trial randomness (placement, odometry scale, heading drift, glitches, noise) is drawn from the trial seed.
 layout:
-  tag: [2.10, 0.40]          # m, tag centre in the marks frame (the RUN_ON_ROBOT fallback layout: fully in view)
+  tag: [2.01, 0.44]          # m, tag centre: the real layout of 2026-12-05 (1.85 m from S + 0.16, 0.44 m left)
   tag_size: 0.155            # m, black square of the print
   card_size: 0.25            # m, white card the print is glued on
   tag_facing_deg: 20         # tag normal turned from "facing the start" toward the path
   cam_height: 0.30           # m, lens height = tag centre height (vertical tag at camera height)
 robot:
-  cam_offset: 0.120          # m, robot centre -> lens
+  cam_offset: -0.007         # m, robot centre -> lens: the real value solved on 2026-12-05 (lens above the centre)
   front_offset: 0.160
   rear_offset: 0.160
-camera:                      # the simulated camera IS the course pinhole model (no distortion)
-  alpha: 905.0
-  u0: 640.0
+camera:                      # the simulated camera is the pinhole model MEASURED on the real robot (no distortion)
+  alpha: 633.6
+  u0: 632.5
   v0: 360.0
   width: 1280
   height: 720
@@ -25,7 +25,7 @@ chassis:
   tau: 0.25                  # s, speed loop lag of the chassis (it coasts after the zero command)
   yaw_disturb_sigma: 0.004   # rad/s, per-trial constant turning disturbance (floor, wheel differences)
 odometry:
-  rate: 25.0                 # Hz, /odom
+  rate: 10.0                 # Hz, /odom (the real driver at its default chassis rate)
   scale_day: 0.015           # odometry over-reads distance by 1.5 % on this floor (same every trial)
   scale_sigma: 0.005         # per-trial variation of the scale
   noise_m: 0.0003            # m, per-message position noise

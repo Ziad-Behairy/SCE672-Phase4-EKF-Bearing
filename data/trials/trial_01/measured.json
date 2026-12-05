@@ -1,0 +1,15 @@
+{
+  "time": "2026-12-06 00:09:29",
+  "note": "",
+  "method": "front-rear",
+  "raw": {
+    "x_front": 1.19,
+    "y_front": 0.0,
+    "y_rear": 0.0,
+    "front_offset": 0.16,
+    "rear_offset": 0.16
+  },
+  "theta_tape": 0.0,
+  "x": 1.19,
+  "y": 0.0
+}

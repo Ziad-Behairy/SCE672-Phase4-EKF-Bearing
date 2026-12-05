@@ -19,7 +19,7 @@
 \newcommand{\submitDate}{\today}
 \newcommand{\repoURL}{https://github.com/Ziad-Behairy/SCE672-Phase4-EKF-Bearing}
 % >>> PLACEHOLDER: replace with the YouTube link of results/video/phase4_trial_NN.mp4 <<<
-\newcommand{\videolink}{VIDEO-LINK-TBD}
+\newcommand{\videolink}{https://github.com/Ziad-Behairy/SCE672-Phase4-EKF-Bearing/blob/main/results/video/phase4_demo.mp4}
 
 %-------------------------------- PACKAGES ------------------------------------
 \usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.2cm,right=2.2cm,headheight=16pt]{geometry}
@@ -127,6 +127,7 @@
 \tikzset{arr/.style={-{Latex[length=2.4mm]},thick,color=kfupmdark}}
 
 \input{generated/numbers}
+\IfFileExists{generated/extra.tex}{\input{generated/extra}}{}
 
 %==============================================================================
 \begin{document}
@@ -148,7 +149,7 @@
   \node[text=white,align=center,font=\large] at ([yshift=-2.35cm]current page.north)
        {College of Engineering and Physics \textbullet\ \studentDept};
   \node[text=white,align=center,font=\normalsize] at ([yshift=0.65cm]current page.south)
-       {\faUniversity\ Dhahran, Saudi Arabia \quad\textbullet\quad \submitDate};
+       {\faUniversity\ Dhahran, Saudi Arabia};
 \end{tikzpicture}
 \vspace*{10.2cm}
 \begin{center}
@@ -176,8 +177,7 @@
    \textcolor{kfupm}{\faIdCard}            & Student ID  & \studentID\\
    \textcolor{kfupm}{\faGraduationCap}     & Program     & \studentProgram\\
    \textcolor{kfupm}{\faChalkboardTeacher} & Instructor  & \instructor\\
-   \textcolor{kfupm}{\faRobot}             & Platform    & RoboMaster EP Core, ROS 2 Jazzy, Ubuntu 24.04\\
-   \textcolor{kfupm}{\faCalendarCheck}     & Submitted   & \submitDate
+   \textcolor{kfupm}{\faRobot}             & Platform    & RoboMaster EP Core, ROS 2 Jazzy, Ubuntu 24.04
   \end{tabular}
   \end{tcolorbox}
 \end{center}
@@ -195,15 +195,16 @@
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.3cm}@{}}
 \textbf{Sheet item} & \textbf{Answer} & \textbf{Where}\\\midrule
 1. EKF prediction and update, $K$ (13A.4), $P$ correction (13A.5), propagation (13B.3); $Q$, $R$ and how chosen
-  & 3-state EKF $(x,y,\theta)$, odometry increments as input, one bearing per camera frame; $Q$ from three taped
-    drives, $R$ from \BearN\ parked frames & Sec.~\ref{sec:method}, \ref{sec:noise}\\
+  & 3-state EKF $(x,y,\theta)$, odometry increments as input, one bearing per camera frame; $Q$ from the Phase~3
+    odometry error, checked against the trials afterwards; $R$ from \BearN\ parked frames & Sec.~\ref{sec:method}, \ref{sec:noise}\\
 2. Own bearing update and covariance correction, no shrink factor
   & $P=(I-KH)P$ in \code{ekf_bearing/ekf.py}, Jacobians checked by central differences in the tests & Sec.~\ref{sec:method}\\
 3. 8--10 trials, odometry-only and EKF final position, independent tape measurement, same frame
   & \NTrials\ trials from the same marks; tape to the robot centre in the trial frame & Sec.~\ref{sec:setup}, \ref{sec:results}\\
 Results: table, errors, $\sigma_x,\sigma_y$, means, trajectories, consistency
-  & Table~\ref{tab:trials}, Fig.~\ref{fig:traj}, Fig.~\ref{fig:cons} & Sec.~\ref{sec:results}\\
+  & Table~\ref{tab:trials}, Figs.~\ref{fig:traj}--\ref{fig:cons}, error analysis Figs.~\ref{fig:innov}, \ref{fig:rsens} & Sec.~\ref{sec:results}, \ref{sec:discussion}\\
 Optional: no covariance propagation, gain vs reading number & $K_x$ for both versions on the same log & Sec.~\ref{sec:optional}\\
+Extra: simulation with the real robot model & same code, measured camera and layout, 8 trials & Sec.~\ref{sec:sim}\\
 Submission: report, code, video & this PDF; \link{\repoURL}{\faGithub\ repository}; \link{\videolink}{\faVideo\ video} & App.~\ref{sec:repro}\\
 \end{tabularx}
 \end{keybox}
@@ -213,6 +214,7 @@ Submission: report, code, video & this PDF; \link{\repoURL}{\faGithub\ repositor
 \input{sections/03_setup}
 \input{sections/04_noise}
 \input{sections/05_results}
+\input{sections/05b_simulation}
 \input{sections/06_optional}
 \input{sections/07_discussion}
 \input{sections/08_conclusions}

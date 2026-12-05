@@ -217,7 +217,8 @@ def render(d, t, prm, n, cam_img=None, phone_img=None, demo=False, sc=None):
         style(ax, 'Robot (phone)')
         ax.imshow(phone_img, aspect='auto'), ax.set_xticks([]), ax.set_yticks([])
     else:
-        placeholder(ax, 'Robot (phone)', 'add phone footage with\n--phone video.mp4')
+        placeholder(ax, 'Robot (phone)', 'simulated run:\nno phone footage' if demo.startswith('SIM')
+                    else 'add phone footage with\n--phone video.mp4')
     ax = fig.add_axes([0.01, 0.03, 0.32, 0.40])
     if cam_img is not None:
         style(ax, "Robot's camera", 'green box = tag, β from the column')

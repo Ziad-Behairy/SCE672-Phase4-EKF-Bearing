@@ -62,6 +62,16 @@ class BearingDriveNode(Node):
         self.odo_pose = np.zeros(3)                    # odometry alone, same motion model, never corrected
         self.ctrl = DriveController(self.prm['path_length'], drive)
         self.have_odom = False
+        self.last_odom_rx = None                       # PC time of the last /odom message (stall watchdog)
+        self.odom_stale = float(drive.get('odom_stale', 0.30))
+        self.stall_pauses = 0
+        # The driver calls the SDK's drive_speed for every cmd_vel and WAITS for the robot's ack inside the same loop
+        # that publishes /odom and the camera: at 20 Hz one late ack froze both for seconds (2026-12-05, zero-speed
+        # test: 20 stalls in 20 s at 20 Hz, none without cmd_vel). Send only on change, plus a keep-alive.
+        self.cmd_keepalive = float(drive.get('cmd_keepalive', 0.20))
+        self.last_cmd = None
+        self.last_cmd_time = -1e9
+        self.in_stall = False
         self.tof = None
         self.n_cam = self.n_cam_rejected = 0
         self.last_gain = None
@@ -95,6 +105,7 @@ class BearingDriveNode(Node):
         if self.finished:
             return
         self.have_odom = True
+        self.last_odom_rx = self.now()
         p = msg.pose.pose
         inc = self.odo.update(stamp_to_sec(msg.header.stamp), p.position.x, p.position.y,
                               yaw_from_quaternion(p.orientation))
@@ -127,6 +138,18 @@ class BearingDriveNode(Node):
         now = self.now()
         dt = min(max(now - self.t_prev, 1e-3), 0.2)
         self.t_prev = now
+        stalled = self.last_odom_rx is not None and now - self.last_odom_rx > self.odom_stale
+        if stalled and self.ctrl.mode == DRIVE:
+            # No /odom: the robot would drive blind (2026-12-05: it reached the wall). Hold still until data returns.
+            self.send(0.0, 0.0)
+            if not self.in_stall:
+                self.in_stall = True
+                self.stall_pauses += 1
+                self.get_logger().warn(f'/odom stalled {now - self.last_odom_rx:.2f} s: holding still')
+            return
+        if self.in_stall:
+            self.in_stall = False
+            self.get_logger().info('/odom back: driving on')
         before = self.ctrl.mode
         n_fixes = self.n_cam - self.n_cam_rejected
         speed, turn = self.ctrl.update(now, dt, self.odo.travelled, self.odo.heading, n_fixes, self.have_odom,
@@ -150,7 +173,13 @@ class BearingDriveNode(Node):
         if self.ctrl.mode == DONE:
             self.finish()
 
-    def send(self, speed, turn):
+    def send(self, speed, turn, force=False):
+        now = self.now()
+        cmd_pair = (round(speed, 3), round(turn, 3))
+        stop_now = cmd_pair == (0.0, 0.0) and self.last_cmd != (0.0, 0.0)    # a stop never waits
+        if not (force or stop_now) and now - self.last_cmd_time < self.cmd_keepalive:
+            return                                                        # at most 1/cmd_keepalive = 5 Hz
+        self.last_cmd, self.last_cmd_time = cmd_pair, now
         cmd = Twist()
         cmd.linear.x = float(self.drive_cfg['drive_sign'] * speed)
         cmd.angular.z = float(turn)
@@ -162,7 +191,7 @@ class BearingDriveNode(Node):
             return
         self.finished = True
         for _ in range(5):                                          # repeat: one message may get lost on Wi-Fi
-            self.send(0.0, 0.0)
+            self.send(0.0, 0.0, force=True)
         if reason:
             self.ctrl.stop_reason = reason
         x, P = self.ekf.x, self.ekf.P
@@ -173,6 +202,7 @@ class BearingDriveNode(Node):
             'path_length': self.prm['path_length'],
             'odom_only_final': [float(v) for v in self.odo_pose],          # x, y, theta (m, m, rad)
             'odom_travelled': float(self.odo.travelled),
+            'stall_pauses': int(self.stall_pauses),
             'ekf_final': [float(v) for v in x],
             'ekf_sigma_final': [float(sx), float(sy), float(sth)],
             'P_final': [[float(v) for v in row] for row in P],

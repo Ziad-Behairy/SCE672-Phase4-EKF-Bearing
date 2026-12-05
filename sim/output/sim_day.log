@@ -1,0 +1,1433 @@
+repo: /home/elzoz/sce672_phase4
+scratch copy: /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+
+=== step 4: tape the layout (true values + tape error)
+$ /home/elzoz/rm_venv/bin/python3 scripts/apply_calibration.py --no-calibration --tag 2.007 0.439 --cam-offset -0.004 --front-offset 0.161 --rear-offset 0.157
+--- params.yaml (before)
++++ params.yaml (after)
+@@ -7 +7 @@
+-tag: [2.010, 0.440]            # m, tag centre (vertical tag, beside the path, ahead). measured 2026-12-05 with tape on the day
++tag: [2.007, 0.439]            # m, tag centre (vertical tag, beside the path, ahead). measured 2026-12-05 with tape on the day
+@@ -9,3 +9,3 @@
+-  cam_offset: -0.007           # m, robot centre -> camera lens, along x. Solved from the alpha check + the tag seen from S (2026-12-05): lens 0.167 m behind the chassis front, i.e. at the robot centre. Agrees with Phase 3 range_offset -0.137 m. Arm at the Phase 3 pose (log/arm_home.sh)
+-  front_offset: 0.160         # m, robot centre -> chassis front edge. DJI EP length 320 mm / 2 (Phase 3 value)
+-  rear_offset: 0.160          # m, robot centre -> chassis rear edge. DJI EP length 320 mm / 2 (only used by add_measurement.py --front-rear)
++  cam_offset: -0.004           # m, robot centre -> camera lens, along x. Solved from the alpha check + the tag seen from S (2026-12-05): lens 0.167 m behind the chassis front, i.e. at the robot centre. Agrees with Phase 3 range_offset -0.137 m. Arm at the Phase 3 pose (log/arm_home.sh)
++  front_offset: 0.161         # m, robot centre -> chassis front edge. DJI EP length 320 mm / 2 (Phase 3 value)
++  rear_offset: 0.157          # m, robot centre -> chassis rear edge. DJI EP length 320 mm / 2 (only used by add_measurement.py --front-rear)
+
+Written: /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/config/params.yaml
+
+Layout check (alpha 634 px -> half field of view 45.3 deg):
+  start: camera 2.06 m from the tag, bearing +12.3 deg, outer tag edge +14.5 deg  OK
+  end  : camera 0.92 m from the tag, bearing +28.4 deg, outer tag edge +33.2 deg  OK
+
+NEXT:
+  git add config/params.yaml data/calibration && git commit -m "Phase 4 calibration" && git push
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=1
+
+=== step 3: alpha check, tag 1.00 m ahead and 0.40 m left of the lens
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 1 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_alpha_truth.json --tag-rel-lens 1.00 0.40 &
+[INFO] [1796511486.719515377] [robomaster_sim]: sim robot seed 1: start error (+0.0 mm, +0.0 mm, +0.00 deg), odometry scale +1.67 %, gyro bias +0.0016 rad/s
+$ ros2 run rm_bearing_ekf tag_detector --ros-args -p repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim &
+[INFO] [1796511490.156797228] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+$ /home/elzoz/rm_venv/bin/python3 scripts/check_alpha.py --forward 1.00 --left 0.40 --frames 100
+Reading 100 frames of tag/bearing (tag at 1.000 m ahead, +0.400 m left) ...
+  0/100 readings (0 s)
+[INFO] [1796511495.206362092] [tag_detector]: 4.4 frames/s, tag 3 published 22, too weak 0, last decision margin 118
+  25/100 readings (5 s)
+[INFO] [1796511500.423256680] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+  50/100 readings (11 s)
+[INFO] [1796511505.400418506] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+  75/100 readings (16 s)
+[INFO] [1796511510.367226313] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+  100/100 readings (20 s)
+
+100 frames: u = 379.4 px (std 0.02 px), true angle +21.80 deg
+alpha = (640 - u)/(left/forward) = 632.8 px
+  config (course value) 633.6 px  -> differs by -0.1 %
+  Phase 2 camera_info fx 628.6 px -> differs by +0.7 %
+  with the config alpha this tag would read +21.78 deg (true +21.80 deg)
+
+VERDICT: the course value is supported (within 3 %). Keep it.
+
+NEXT:
+  python3 scripts/calib_bearing.py --frames 300      # robot parked, tag at its trial position
+[INFO] [1796511515.286458882] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[INFO] [1796511520.359516377] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 118
+[INFO] [1796511525.342806783] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 118
+
+=== step 5: bearing noise, robot parked on the marks
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 2 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_parked_truth.json &
+[INFO] [1796511528.166388047] [robomaster_sim]: sim robot seed 2: start error (+0.8 mm, -2.1 mm, -0.24 deg), odometry scale +0.28 %, gyro bias +0.0036 rad/s
+[INFO] [1796511530.339440383] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+$ ros2 run rm_bearing_ekf tag_detector --ros-args -p repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim &
+[INFO] [1796511531.721002732] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+$ /home/elzoz/rm_venv/bin/python3 scripts/calib_bearing.py --frames 300
+Recording 300 frames of tag/bearing. Do not touch the robot or the tag ...
+  0/300 readings (0 s)
+[INFO] [1796511535.454356126] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+  25/300 readings (2 s)
+[INFO] [1796511536.877011441] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+  50/300 readings (5 s)
+[INFO] [1796511540.366623643] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+  75/300 readings (7 s)
+[INFO] [1796511541.875549856] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+  100/300 readings (9 s)
+  125/300 readings (11 s)
+[INFO] [1796511545.460483745] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[INFO] [1796511547.012013669] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+  150/300 readings (14 s)
+  175/300 readings (16 s)
+[INFO] [1796511550.412547632] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[INFO] [1796511551.953207469] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 118
+  200/300 readings (18 s)
+  225/300 readings (20 s)
+[INFO] [1796511555.351467184] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+  250/300 readings (22 s)
+[INFO] [1796511556.963740664] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+  275/300 readings (25 s)
+[INFO] [1796511560.480635221] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+  300/300 readings (27 s)
+
+300 frames at 11.1 /s: u = 490.77 px (std 0.006 px), beta = +12.609 deg, decision margin 118..120
+std(beta) = 0.000009 rad (0.0005 deg); floor 1/alpha = 0.001578 rad
+sigma_bearing = 0.001578 rad  ->  R = 2.491e-06 rad^2   (floor used: the parked spread is below one pixel)
+
+NEXT:
+  python3 scripts/calib_odom.py          # three straight drives with the tape
+[INFO] [1796511561.989200224] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[INFO] [1796511565.443238945] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[INFO] [1796511566.959193831] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[INFO] [1796511570.341201334] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 118
+[INFO] [1796511571.962018976] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[INFO] [1796511575.484115710] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+
+=== step 6: three odometry calibration drives
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 201 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_drive_1_truth.json &
+[INFO] [1796511576.953922008] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[INFO] [1796511577.548038074] [robomaster_sim]: sim robot seed 201: start error (+7.7 mm, -2.4 mm, -1.19 deg), odometry scale +1.10 %, gyro bias +0.0035 rad/s
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=1 calib:=true repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-00-59-39-841598-Elzoz-IdeaPad-Gaming-3-602566
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [602570]
+[INFO] [tag_detector-1]: process started with pid [602569]
+[INFO] [1796511580.304254293] [tag_detector]: 4.2 frames/s, tag 3 published 21, too weak 0, last decision margin 118
+[drive_node-2] [0m[INFO] [1796511580.534351015] [bearing_drive]: Calibration drive 1: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_01[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511580.666147657] [bearing_drive]: WAIT -> DRIVE[0m
+[tag_detector-1] [INFO] [1796511580.824194716] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s DRIVE  EKF x=-0.000±0.010 y=-0.001±0.010 th=-1.2deg | odom x=-0.001 y=-0.000 | cam 6 (0 gated) glitches 0
+[drive_node-2] t=  1.0s DRIVE  EKF x=0.026±0.010 y=-0.001±0.010 th=-1.1deg | odom x=0.026 y=+0.000 | cam 12 (0 gated) glitches 0
+[INFO] [1796511581.794317197] [tag_detector]: 3.8 frames/s, tag 3 published 19, too weak 0, last decision margin 119
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.089±0.010 y=-0.003±0.009 th=-1.0deg | odom x=0.089 y=+0.000 | cam 21 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.167±0.010 y=-0.004±0.009 th=-1.0deg | odom x=0.167 y=+0.001 | cam 27 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.230±0.010 y=-0.005±0.009 th=-1.1deg | odom x=0.230 y=+0.001 | cam 36 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.320±0.010 y=-0.007±0.008 th=-1.0deg | odom x=0.320 y=+0.001 | cam 43 (0 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.392±0.010 y=-0.008±0.008 th=-1.2deg | odom x=0.391 y=+0.002 | cam 52 (3 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.472±0.010 y=-0.010±0.008 th=-1.3deg | odom x=0.470 y=+0.002 | cam 59 (6 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.534±0.010 y=-0.011±0.007 th=-1.1deg | odom x=0.534 y=+0.002 | cam 66 (9 gated) glitches 0
+[INFO] [1796511585.343757523] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.620±0.010 y=-0.013±0.007 th=-1.0deg | odom x=0.621 y=+0.003 | cam 75 (10 gated) glitches 0
+[WARN] [1796511585.642747273] [robomaster_sim]: odometry pose glitch injected
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.663±0.010 y=-0.014±0.007 th=-1.0deg | odom x=0.664 y=+0.003 | cam 84 (16 gated) glitches 2
+[tag_detector-1] [INFO] [1796511586.064756871] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.747±0.010 y=-0.015±0.007 th=-1.3deg | odom x=0.745 y=+0.003 | cam 92 (17 gated) glitches 2
+[INFO] [1796511586.887693514] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.819±0.010 y=-0.017±0.006 th=-1.4deg | odom x=0.815 y=+0.004 | cam 101 (18 gated) glitches 2
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.897±0.010 y=-0.019±0.006 th=-1.4deg | odom x=0.894 y=+0.004 | cam 110 (18 gated) glitches 2
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.972±0.010 y=-0.020±0.006 th=-1.5deg | odom x=0.967 y=+0.004 | cam 120 (18 gated) glitches 2
+[drive_node-2] t=  8.0s DRIVE  EKF x=1.046±0.010 y=-0.022±0.005 th=-1.5deg | odom x=1.041 y=+0.005 | cam 129 (19 gated) glitches 2
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.103±0.010 y=-0.023±0.005 th=-1.6deg | odom x=1.096 y=+0.005 | cam 138 (24 gated) glitches 2
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.145±0.010 y=-0.024±0.005 th=-1.6deg | odom x=1.138 y=+0.005 | cam 147 (33 gated) glitches 2
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.180±0.010 y=-0.025±0.005 th=-1.6deg | odom x=1.173 y=+0.005 | cam 156 (42 gated) glitches 2
+[INFO] [1796511590.353730160] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 118
+[drive_node-2] [0m[INFO] [1796511590.366662187] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[drive_node-2] t= 10.0s STOP   EKF x=1.215±0.010 y=-0.026±0.005 th=-1.6deg | odom x=1.209 y=+0.005 | cam 167 (53 gated) glitches 2
+[drive_node-2] t= 10.5s STOP   EKF x=1.225±0.010 y=-0.027±0.005 th=-1.5deg | odom x=1.219 y=+0.005 | cam 176 (62 gated) glitches 2
+[tag_detector-1] [INFO] [1796511591.031673924] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511591.315732430] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.0s SETTLE EKF x=1.225±0.010 y=-0.027±0.005 th=-1.4deg | odom x=1.219 y=+0.005 | cam 186 (72 gated) glitches 2
+[INFO] [1796511591.922676462] [tag_detector]: 6.4 frames/s, tag 3 published 32, too weak 0, last decision margin 118
+[drive_node-2] t= 11.5s SETTLE EKF x=1.226±0.010 y=-0.027±0.005 th=-1.3deg | odom x=1.219 y=+0.005 | cam 195 (81 gated) glitches 2
+[drive_node-2] t= 12.0s SETTLE EKF x=1.226±0.010 y=-0.027±0.005 th=-1.2deg | odom x=1.219 y=+0.005 | cam 204 (90 gated) glitches 2
+[drive_node-2] t= 12.5s SETTLE EKF x=1.225±0.010 y=-0.027±0.005 th=-1.1deg | odom x=1.219 y=+0.005 | cam 214 (100 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511593.316180515] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511593.317843096] [bearing_drive]: Drive 1 done (path_length reached). odometry (1.219, +0.005) m, EKF (1.225±0.010, -0.027±0.005) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_01/summary.json[0m
+[drive_node-2] NEXT: tape the drive, then answer scripts/calib_odom.py (it is waiting for you).
+[INFO] [drive_node-2]: process has finished cleanly [pid 602570]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 602569]
+$ /home/elzoz/rm_venv/bin/python3 scripts/calib_odom.py --drive 1 --no-launch --tape 1.2430 --lateral -0.0450
+  odometry says: x = 1.2189 m, y = +0.0054 m, heading +0.75 deg
+  drive 1: along error +2.41 cm, lateral error -5.04 cm -> data/calibration/odom_drives.csv
+
+1 valid drive(s) so far.
+
+NEXT:
+  python3 scripts/calib_odom.py --drive 2
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 202 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_drive_2_truth.json &
+[INFO] [1796511594.973297270] [robomaster_sim]: sim robot seed 202: start error (+7.2 mm, -2.9 mm, -0.62 deg), odometry scale +1.30 %, gyro bias -0.0023 rad/s
+[INFO] [1796511595.133071235] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[INFO] [1796511597.049377479] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=2 calib:=true repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-00-59-57-672684-Elzoz-IdeaPad-Gaming-3-603810
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [603814]
+[INFO] [tag_detector-1]: process started with pid [603813]
+[drive_node-2] [0m[INFO] [1796511598.404834018] [bearing_drive]: Calibration drive 2: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_02[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511598.485477002] [bearing_drive]: WAIT -> DRIVE[0m
+[tag_detector-1] [INFO] [1796511598.587645195] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s DRIVE  EKF x=0.004±0.010 y=-0.001±0.010 th=-0.7deg | odom x=0.004 y=-0.000 | cam 5 (0 gated) glitches 0
+[drive_node-2] t=  1.0s DRIVE  EKF x=0.039±0.010 y=-0.001±0.010 th=-0.6deg | odom x=0.039 y=-0.000 | cam 14 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.110±0.010 y=-0.002±0.009 th=-0.2deg | odom x=0.111 y=+0.000 | cam 23 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.183±0.010 y=-0.002±0.009 th=+0.0deg | odom x=0.184 y=+0.000 | cam 31 (0 gated) glitches 0
+[INFO] [1796511600.418075638] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.261±0.010 y=-0.002±0.009 th=+0.2deg | odom x=0.263 y=+0.000 | cam 40 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.333±0.010 y=-0.001±0.008 th=+0.4deg | odom x=0.336 y=+0.001 | cam 48 (1 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.411±0.010 y=-0.001±0.008 th=+0.5deg | odom x=0.414 y=+0.001 | cam 57 (2 gated) glitches 0
+[INFO] [1796511601.969252683] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.484±0.010 y=-0.000±0.008 th=+0.6deg | odom x=0.488 y=+0.001 | cam 65 (4 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.562±0.010 y=+0.001±0.007 th=+0.7deg | odom x=0.566 y=+0.002 | cam 74 (7 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.634±0.010 y=+0.002±0.007 th=+0.9deg | odom x=0.641 y=+0.002 | cam 82 (9 gated) glitches 0
+[tag_detector-1] [INFO] [1796511603.662860189] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 118
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.711±0.010 y=+0.003±0.007 th=+1.0deg | odom x=0.718 y=+0.002 | cam 91 (12 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.785±0.010 y=+0.004±0.006 th=+1.0deg | odom x=0.792 y=+0.002 | cam 98 (13 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.862±0.010 y=+0.005±0.006 th=+1.2deg | odom x=0.870 y=+0.003 | cam 107 (16 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.934±0.010 y=+0.007±0.006 th=+1.3deg | odom x=0.944 y=+0.003 | cam 115 (18 gated) glitches 0
+[INFO] [1796511605.465539390] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 118
+[drive_node-2] t=  7.5s DRIVE  EKF x=1.010±0.010 y=+0.008±0.005 th=+1.3deg | odom x=1.021 y=+0.003 | cam 124 (19 gated) glitches 0
+[drive_node-2] t=  8.0s DRIVE  EKF x=1.066±0.010 y=+0.009±0.005 th=+1.4deg | odom x=1.080 y=+0.003 | cam 133 (21 gated) glitches 0
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.113±0.010 y=+0.011±0.005 th=+1.3deg | odom x=1.124 y=+0.004 | cam 142 (23 gated) glitches 0
+[INFO] [1796511606.886937870] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.156±0.010 y=+0.013±0.005 th=+1.2deg | odom x=1.160 y=+0.004 | cam 152 (24 gated) glitches 0
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.193±0.010 y=+0.014±0.005 th=+1.2deg | odom x=1.197 y=+0.004 | cam 158 (24 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511607.985276499] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[drive_node-2] t= 10.0s STOP   EKF x=1.215±0.010 y=+0.014±0.005 th=+1.1deg | odom x=1.218 y=+0.004 | cam 168 (24 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511608.735610758] [bearing_drive]: STOP -> SETTLE[0m
+[tag_detector-1] [INFO] [1796511608.736995509] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s SETTLE EKF x=1.220±0.010 y=+0.015±0.005 th=+1.1deg | odom x=1.221 y=+0.004 | cam 177 (31 gated) glitches 0
+[drive_node-2] t= 11.0s SETTLE EKF x=1.219±0.010 y=+0.015±0.005 th=+1.0deg | odom x=1.220 y=+0.004 | cam 186 (40 gated) glitches 0
+[drive_node-2] t= 11.5s SETTLE EKF x=1.219±0.010 y=+0.015±0.005 th=+0.9deg | odom x=1.221 y=+0.004 | cam 195 (49 gated) glitches 0
+[drive_node-2] t= 12.0s SETTLE EKF x=1.219±0.010 y=+0.015±0.005 th=+0.9deg | odom x=1.221 y=+0.004 | cam 204 (58 gated) glitches 0
+[INFO] [1796511610.449488490] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511610.735678077] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511610.738897709] [bearing_drive]: Drive 2 done (path_length reached). odometry (1.221, +0.004) m, EKF (1.220±0.010, +0.015±0.005) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_02/summary.json[0m
+[drive_node-2] NEXT: tape the drive, then answer scripts/calib_odom.py (it is waiting for you).
+[INFO] [drive_node-2]: process has finished cleanly [pid 603814]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 603813]
+$ /home/elzoz/rm_venv/bin/python3 scripts/calib_odom.py --drive 2 --no-launch --tape 1.2120 --lateral -0.0024
+  odometry says: x = 1.2214 m, y = +0.0037 m, heading -0.30 deg
+  drive 2: along error -0.94 cm, lateral error -0.61 cm -> data/calibration/odom_drives.csv
+
+2 drives of 1.228 m (tape):
+  along-track error  tape - odometry: mean +0.74 cm, RMS 1.83 cm
+  lateral error      tape - odometry: mean -2.82 cm, RMS 3.59 cm
+  sigma_ds_per_m  = 0.1349   (literal RMS/L = 0.0149; the filter adds per-step noise, see --help)
+  sigma_dth_per_m = 0.3678
+  check: with these, the filter predicts 1-sigma 1.83 cm along and 3.59 cm lateral at the end of a drive (= the measured RMS)
+
+NEXT:
+  python3 scripts/apply_calibration.py          # writes sigma_bearing and Q into config/params.yaml
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 203 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_drive_3_truth.json &
+[INFO] [1796511611.957221706] [tag_detector]: 6.4 frames/s, tag 3 published 32, too weak 0, last decision margin 119
+[INFO] [1796511612.524965069] [robomaster_sim]: sim robot seed 203: start error (-2.1 mm, -1.4 mm, +0.54 deg), odometry scale +2.32 %, gyro bias -0.0019 rad/s
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=3 calib:=true repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [1796511615.154019652] [tag_detector]: 4.6 frames/s, tag 3 published 23, too weak 0, last decision margin 119
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-00-15-207925-Elzoz-IdeaPad-Gaming-3-605052
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [605056]
+[INFO] [tag_detector-1]: process started with pid [605055]
+[drive_node-2] [0m[INFO] [1796511615.950603568] [bearing_drive]: Calibration drive 3: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_03[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511616.030363195] [bearing_drive]: WAIT -> DRIVE[0m
+[tag_detector-1] [INFO] [1796511616.133764862] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s DRIVE  EKF x=0.001±0.010 y=+0.000±0.010 th=+0.5deg | odom x=0.001 y=-0.000 | cam 7 (0 gated) glitches 0
+[INFO] [1796511616.746041731] [tag_detector]: 4.4 frames/s, tag 3 published 22, too weak 0, last decision margin 118
+[drive_node-2] t=  1.0s DRIVE  EKF x=0.034±0.010 y=+0.001±0.010 th=+0.6deg | odom x=0.035 y=-0.000 | cam 14 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.106±0.010 y=+0.002±0.009 th=+1.0deg | odom x=0.107 y=+0.000 | cam 22 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.172±0.010 y=+0.003±0.009 th=+1.2deg | odom x=0.173 y=+0.000 | cam 28 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.259±0.010 y=+0.005±0.009 th=+1.4deg | odom x=0.260 y=+0.001 | cam 37 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.332±0.010 y=+0.007±0.008 th=+1.5deg | odom x=0.334 y=+0.001 | cam 44 (0 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.411±0.010 y=+0.009±0.008 th=+1.6deg | odom x=0.413 y=+0.002 | cam 53 (0 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.485±0.010 y=+0.011±0.008 th=+1.7deg | odom x=0.488 y=+0.003 | cam 61 (2 gated) glitches 0
+[INFO] [1796511620.324714618] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.564±0.010 y=+0.014±0.007 th=+1.7deg | odom x=0.567 y=+0.003 | cam 69 (4 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.637±0.010 y=+0.016±0.007 th=+1.8deg | odom x=0.641 y=+0.004 | cam 77 (7 gated) glitches 0
+[tag_detector-1] [INFO] [1796511621.240945519] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.716±0.010 y=+0.018±0.007 th=+2.0deg | odom x=0.720 y=+0.004 | cam 85 (10 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.790±0.010 y=+0.021±0.006 th=+2.0deg | odom x=0.795 y=+0.005 | cam 94 (19 gated) glitches 0
+[INFO] [1796511622.001646523] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 120
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.868±0.011 y=+0.024±0.006 th=+2.0deg | odom x=0.873 y=+0.005 | cam 103 (28 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.944±0.011 y=+0.026±0.006 th=+2.0deg | odom x=0.948 y=+0.006 | cam 112 (37 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=1.022±0.011 y=+0.029±0.005 th=+2.0deg | odom x=1.027 y=+0.006 | cam 122 (47 gated) glitches 0
+[drive_node-2] t=  8.0s DRIVE  EKF x=1.081±0.011 y=+0.031±0.005 th=+2.0deg | odom x=1.086 y=+0.007 | cam 131 (56 gated) glitches 0
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.124±0.011 y=+0.033±0.005 th=+1.9deg | odom x=1.129 y=+0.007 | cam 141 (66 gated) glitches 0
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.159±0.011 y=+0.034±0.005 th=+1.8deg | odom x=1.164 y=+0.007 | cam 150 (75 gated) glitches 0
+[INFO] [1796511625.361428580] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511625.430730672] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[drive_node-2] t=  9.5s STOP   EKF x=1.196±0.011 y=+0.035±0.005 th=+1.8deg | odom x=1.201 y=+0.007 | cam 159 (84 gated) glitches 0
+[drive_node-2] t= 10.0s STOP   EKF x=1.201±0.010 y=+0.037±0.005 th=+2.3deg | odom x=1.215 y=+0.007 | cam 169 (91 gated) glitches 0
+[tag_detector-1] [INFO] [1796511626.280017897] [tag_detector]: 6.4 frames/s, tag 3 published 32, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511626.282132214] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 10.5s SETTLE EKF x=1.205±0.010 y=+0.036±0.005 th=+2.1deg | odom x=1.216 y=+0.007 | cam 178 (91 gated) glitches 0
+[INFO] [1796511626.892268298] [tag_detector]: 6.2 frames/s, tag 3 published 31, too weak 0, last decision margin 119
+[drive_node-2] t= 11.0s SETTLE EKF x=1.207±0.010 y=+0.036±0.005 th=+2.0deg | odom x=1.217 y=+0.007 | cam 187 (91 gated) glitches 0
+[drive_node-2] t= 11.5s SETTLE EKF x=1.208±0.010 y=+0.036±0.005 th=+1.9deg | odom x=1.216 y=+0.007 | cam 197 (91 gated) glitches 0
+[drive_node-2] t= 12.0s SETTLE EKF x=1.207±0.010 y=+0.036±0.005 th=+1.9deg | odom x=1.216 y=+0.007 | cam 206 (91 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511628.330894638] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511628.333733074] [bearing_drive]: Drive 3 done (path_length reached). odometry (1.216, +0.007) m, EKF (1.207±0.010, +0.036±0.005) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/calibration/drive_03/summary.json[0m
+[drive_node-2] NEXT: tape the drive, then answer scripts/calib_odom.py (it is waiting for you).
+[INFO] [drive_node-2]: process has finished cleanly [pid 605056]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 605055]
+$ /home/elzoz/rm_venv/bin/python3 scripts/calib_odom.py --drive 3 --no-launch --tape 1.1868 --lateral 0.0280
+  odometry says: x = 1.2165 m, y = +0.0074 m, heading -0.15 deg
+  drive 3: along error -2.97 cm, lateral error +2.06 cm -> data/calibration/odom_drives.csv
+
+3 drives of 1.214 m (tape):
+  along-track error  tape - odometry: mean -0.50 cm, RMS 2.28 cm
+  lateral error      tape - odometry: mean -1.19 cm, RMS 3.16 cm
+  sigma_ds_per_m  = 0.1671   (literal RMS/L = 0.0187; the filter adds per-step noise, see --help)
+  sigma_dth_per_m = 0.3246
+  check: with these, the filter predicts 1-sigma 2.28 cm along and 3.16 cm lateral at the end of a drive (= the measured RMS)
+
+NEXT:
+  python3 scripts/apply_calibration.py          # writes sigma_bearing and Q into config/params.yaml
+
+=== step 7: apply the calibration
+$ /home/elzoz/rm_venv/bin/python3 scripts/apply_calibration.py
+--- params.yaml (before)
++++ params.yaml (after)
+@@ -20,2 +20,2 @@
+-  sigma_ds_per_m: 0.03       # NOT calibrated (calib_odom skipped). Basis: Phase 3 wheels-only MAE 1.98 cm over 0.70 m = 2.8 %/m. Q[0,0] = (k_s |ds|)^2 per odometry step
+-  sigma_dth_per_m: 0.05      # NOT calibrated (calib_odom skipped), default value. Q[1,1] = (k_th |ds|)^2 + floor^2 per odometry step
++  sigma_ds_per_m: 0.167116       # NOT calibrated (calib_odom skipped). Basis: Phase 3 wheels-only MAE 1.98 cm over 0.70 m = 2.8 %/m. Q[0,0] = (k_s |ds|)^2 per odometry step
++  sigma_dth_per_m: 0.324569      # NOT calibrated (calib_odom skipped), default value. Q[1,1] = (k_th |ds|)^2 + floor^2 per odometry step
+
+Written: /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/config/params.yaml
+
+Layout check (alpha 634 px -> half field of view 45.3 deg):
+  start: camera 2.06 m from the tag, bearing +12.3 deg, outer tag edge +14.5 deg  OK
+  end  : camera 0.92 m from the tag, bearing +28.4 deg, outer tag edge +33.2 deg  OK
+
+NEXT:
+  git add config/params.yaml data/calibration && git commit -m "Phase 4 calibration" && git push
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=1
+
+=== step 9: trial 1 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 110 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_01_truth.json &
+[INFO] [1796511630.132501853] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 118
+[INFO] [1796511630.176680283] [robomaster_sim]: sim robot seed 110: start error (+1.0 mm, +0.5 mm, +0.71 deg), odometry scale +1.48 %, gyro bias -0.0026 rad/s
+[INFO] [1796511631.717012397] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=1 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim save_frames:=true
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-00-32-859501-Elzoz-IdeaPad-Gaming-3-606295
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [606299]
+[INFO] [tag_detector-1]: process started with pid [606298]
+[drive_node-2] [0m[INFO] [1796511633.530520708] [bearing_drive]: Trial 1: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_01[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511633.877726302] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20, saving frames to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/frames/trial_01/20261206_010032
+[drive_node-2] t=  0.5s WAIT   EKF x=0.000±0.010 y=+0.001±0.010 th=+0.7deg | odom x=0.000 y=-0.000 | cam 5 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511634.312891566] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.000±0.010 y=+0.001±0.010 th=+0.7deg | odom x=0.000 y=+0.000 | cam 13 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.016±0.010 y=+0.001±0.010 th=+0.8deg | odom x=0.017 y=-0.000 | cam 20 (0 gated) glitches 0
+[INFO] [1796511635.288255264] [tag_detector]: 4.6 frames/s, tag 3 published 23, too weak 0, last decision margin 118
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.078±0.011 y=+0.002±0.010 th=+1.0deg | odom x=0.079 y=-0.000 | cam 29 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.150±0.013 y=+0.003±0.009 th=+1.1deg | odom x=0.151 y=-0.000 | cam 36 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.227±0.014 y=+0.005±0.009 th=+1.3deg | odom x=0.228 y=-0.001 | cam 45 (0 gated) glitches 0
+[INFO] [1796511636.987486650] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.301±0.015 y=+0.007±0.009 th=+1.6deg | odom x=0.302 y=-0.001 | cam 53 (0 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.380±0.016 y=+0.009±0.008 th=+1.5deg | odom x=0.381 y=-0.001 | cam 61 (0 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.454±0.017 y=+0.011±0.008 th=+1.8deg | odom x=0.455 y=-0.001 | cam 69 (0 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.532±0.018 y=+0.013±0.007 th=+1.7deg | odom x=0.533 y=-0.001 | cam 78 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511638.887166758] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.605±0.019 y=+0.016±0.007 th=+2.1deg | odom x=0.606 y=-0.002 | cam 86 (1 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.684±0.020 y=+0.019±0.007 th=+1.9deg | odom x=0.685 y=-0.002 | cam 95 (3 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.757±0.021 y=+0.021±0.007 th=+2.0deg | odom x=0.759 y=-0.002 | cam 103 (4 gated) glitches 0
+[WARN] [1796511640.074846677] [robomaster_sim]: odometry pose glitch injected
+[INFO] [1796511640.375144917] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.804±0.021 y=+0.023±0.006 th=+1.7deg | odom x=0.806 y=-0.002 | cam 113 (6 gated) glitches 2
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.878±0.022 y=+0.025±0.006 th=+1.8deg | odom x=0.880 y=-0.002 | cam 121 (8 gated) glitches 2
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.955±0.022 y=+0.028±0.006 th=+1.9deg | odom x=0.958 y=-0.003 | cam 130 (10 gated) glitches 2
+[INFO] [1796511641.868284517] [tag_detector]: 6.2 frames/s, tag 3 published 31, too weak 0, last decision margin 119
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.028±0.023 y=+0.031±0.006 th=+2.0deg | odom x=1.031 y=-0.003 | cam 138 (13 gated) glitches 2
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.089±0.023 y=+0.033±0.006 th=+1.9deg | odom x=1.092 y=-0.003 | cam 149 (17 gated) glitches 2
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.127±0.023 y=+0.035±0.006 th=+2.2deg | odom x=1.133 y=-0.003 | cam 156 (18 gated) glitches 2
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.165±0.024 y=+0.036±0.006 th=+2.0deg | odom x=1.170 y=-0.003 | cam 165 (18 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511644.010508680] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[drive_node-2] t= 10.5s STOP   EKF x=1.198±0.024 y=+0.037±0.006 th=+2.2deg | odom x=1.205 y=-0.003 | cam 174 (18 gated) glitches 2
+[tag_detector-1] [INFO] [1796511644.022972977] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+[drive_node-2] t= 11.0s STOP   EKF x=1.219±0.024 y=+0.038±0.006 th=+2.0deg | odom x=1.220 y=-0.003 | cam 184 (18 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511644.760601505] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.226±0.023 y=+0.039±0.006 th=+2.0deg | odom x=1.223 y=-0.003 | cam 194 (26 gated) glitches 2
+[INFO] [1796511645.366272543] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 118
+[drive_node-2] t= 12.0s SETTLE EKF x=1.226±0.023 y=+0.039±0.006 th=+1.9deg | odom x=1.223 y=-0.003 | cam 203 (35 gated) glitches 2
+[drive_node-2] t= 12.5s SETTLE EKF x=1.226±0.023 y=+0.039±0.006 th=+1.8deg | odom x=1.222 y=-0.003 | cam 212 (44 gated) glitches 2
+[drive_node-2] t= 13.0s SETTLE EKF x=1.251±0.022 y=+0.043±0.006 th=+2.1deg | odom x=1.223 y=-0.003 | cam 221 (47 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511646.760716131] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511646.762484942] [bearing_drive]: Trial 1 done (path_length reached). odometry (1.223, -0.003) m, EKF (1.254±0.020, +0.043±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_01/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 1 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 1 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 606299]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [1796511647.007318754] [tag_detector]: 6.6 frames/s, tag 3 published 33, too weak 0, last decision margin 119
+[INFO] [tag_detector-1]: process has finished cleanly [pid 606298]
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 1 --front-rear 1.2388 0.0373 0.0257 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.2389 m, y = +0.0314 m (heading from the tape +2.09 deg)
+trial 1: tape (1.2389, +0.0314)
+  odometry only (1.2226, -0.0033)  error 3.84 cm
+  EKF           (1.2540, +0.0431)  error 1.91 cm   |ex| 1.51 vs sigma_x 2.00 cm, |ey| 1.17 vs sigma_y 0.58 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_01/measured.json
+1 trial(s) measured: 01
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=2
+
+=== step 9: trial 2 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 120 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_02_truth.json &
+[INFO] [1796511648.483431443] [robomaster_sim]: sim robot seed 120: start error (-2.5 mm, +3.7 mm, +0.02 deg), odometry scale +1.14 %, gyro bias +0.0035 rad/s
+[INFO] [1796511650.294077162] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=2 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim save_frames:=true
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-00-51-179042-Elzoz-IdeaPad-Gaming-3-607581
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [607585]
+[INFO] [tag_detector-1]: process started with pid [607584]
+[drive_node-2] [0m[INFO] [1796511651.844520058] [bearing_drive]: Trial 2: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_02[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[INFO] [1796511652.011180626] [tag_detector]: 5.2 frames/s, tag 3 published 26, too weak 0, last decision margin 119
+[drive_node-2] t=  0.5s WAIT   EKF x=-0.000±0.010 y=+0.000±0.010 th=+0.2deg | odom x=-0.000 y=-0.000 | cam 6 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511652.471894402] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20, saving frames to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/frames/trial_02/20261206_010051
+[drive_node-2] [0m[INFO] [1796511652.725907857] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.000±0.010 y=+0.000±0.010 th=+0.2deg | odom x=-0.000 y=-0.000 | cam 11 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.010±0.010 y=+0.000±0.010 th=+0.2deg | odom x=0.010 y=+0.000 | cam 20 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.064±0.011 y=+0.000±0.010 th=+0.4deg | odom x=0.064 y=+0.000 | cam 27 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.134±0.012 y=+0.001±0.009 th=+0.5deg | odom x=0.134 y=+0.000 | cam 35 (1 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.212±0.014 y=+0.001±0.009 th=+0.1deg | odom x=0.212 y=+0.000 | cam 44 (3 gated) glitches 0
+[INFO] [1796511655.165884469] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 118
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.286±0.015 y=+0.001±0.009 th=+0.3deg | odom x=0.286 y=+0.000 | cam 52 (5 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.364±0.016 y=+0.002±0.008 th=+0.2deg | odom x=0.364 y=+0.000 | cam 61 (7 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.437±0.017 y=+0.002±0.008 th=+0.1deg | odom x=0.437 y=+0.000 | cam 70 (7 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.515±0.018 y=+0.002±0.008 th=+0.0deg | odom x=0.515 y=+0.000 | cam 79 (7 gated) glitches 0
+[INFO] [1796511656.927701772] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.590±0.019 y=+0.002±0.007 th=+0.0deg | odom x=0.590 y=+0.000 | cam 88 (7 gated) glitches 0
+[tag_detector-1] [INFO] [1796511657.653221221] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.667±0.019 y=+0.001±0.007 th=-0.1deg | odom x=0.667 y=+0.000 | cam 97 (7 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.741±0.020 y=+0.001±0.007 th=-0.1deg | odom x=0.741 y=+0.000 | cam 106 (7 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.819±0.021 y=+0.001±0.006 th=-0.2deg | odom x=0.819 y=+0.000 | cam 115 (7 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.892±0.022 y=+0.001±0.006 th=+0.0deg | odom x=0.892 y=+0.000 | cam 122 (7 gated) glitches 0
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.971±0.022 y=+0.001±0.006 th=-0.2deg | odom x=0.970 y=+0.000 | cam 131 (9 gated) glitches 0
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.041±0.023 y=+0.001±0.006 th=-0.1deg | odom x=1.041 y=+0.000 | cam 140 (9 gated) glitches 0
+[INFO] [1796511660.381619499] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 118
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.099±0.023 y=+0.001±0.006 th=-0.4deg | odom x=1.098 y=+0.000 | cam 149 (11 gated) glitches 0
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.142±0.023 y=+0.000±0.006 th=-0.8deg | odom x=1.137 y=+0.000 | cam 158 (11 gated) glitches 0
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.181±0.023 y=-0.000±0.006 th=-0.9deg | odom x=1.175 y=+0.000 | cam 167 (11 gated) glitches 0
+[INFO] [1796511662.011404514] [tag_detector]: 6.2 frames/s, tag 3 published 31, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511662.225489546] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[drive_node-2] t= 10.5s STOP   EKF x=1.216±0.023 y=-0.001±0.006 th=-0.9deg | odom x=1.209 y=+0.000 | cam 177 (11 gated) glitches 0
+[tag_detector-1] [INFO] [1796511662.639629183] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t= 11.0s STOP   EKF x=1.244±0.023 y=+0.002±0.006 th=-0.8deg | odom x=1.221 y=+0.000 | cam 187 (13 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511663.225493680] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.246±0.023 y=+0.002±0.006 th=-0.7deg | odom x=1.222 y=+0.000 | cam 196 (22 gated) glitches 0
+[drive_node-2] t= 12.0s SETTLE EKF x=1.246±0.023 y=+0.002±0.006 th=-0.6deg | odom x=1.223 y=+0.000 | cam 205 (31 gated) glitches 0
+[drive_node-2] t= 12.5s SETTLE EKF x=1.246±0.023 y=+0.002±0.006 th=-0.5deg | odom x=1.222 y=+0.000 | cam 214 (40 gated) glitches 0
+[drive_node-2] t= 13.0s SETTLE EKF x=1.246±0.023 y=+0.002±0.006 th=-0.4deg | odom x=1.222 y=+0.000 | cam 223 (49 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511665.226169915] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511665.229457922] [bearing_drive]: Trial 2 done (path_length reached). odometry (1.223, +0.000) m, EKF (1.246±0.023, +0.002±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_02/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 2 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 2 <x> <y>)
+[INFO] [1796511665.349503075] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[INFO] [drive_node-2]: process has finished cleanly [pid 607585]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 607584]
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 2 --front-rear 1.2034 -0.0204 -0.0176 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.2034 m, y = -0.0190 m (heading from the tape -0.50 deg)
+trial 2: tape (1.2034, -0.0190)
+  odometry only (1.2229, +0.0003)  error 2.74 cm
+  EKF           (1.2464, +0.0015)  error 4.76 cm   |ex| 4.30 vs sigma_x 2.30 cm, |ey| 2.05 vs sigma_y 0.59 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_02/measured.json
+2 trial(s) measured: 01, 02
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=3
+
+=== step 9: trial 3 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 130 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_03_truth.json &
+[INFO] [1796511666.706057276] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 120
+[INFO] [1796511666.944576842] [robomaster_sim]: sim robot seed 130: start error (+0.9 mm, +3.8 mm, -0.43 deg), odometry scale +1.61 %, gyro bias +0.0001 rad/s
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=3 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-01-09-618604-Elzoz-IdeaPad-Gaming-3-608829
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [608833]
+[INFO] [tag_detector-1]: process started with pid [608832]
+[INFO] [1796511670.305858658] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511670.333584132] [bearing_drive]: Trial 3: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_03[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[drive_node-2] t=  0.5s WAIT   EKF x=-0.000±0.010 y=-0.000±0.010 th=-0.3deg | odom x=-0.000 y=-0.000 | cam 5 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511670.835632667] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] [0m[INFO] [1796511671.215681040] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=0.000±0.010 y=-0.000±0.010 th=-0.3deg | odom x=0.000 y=+0.000 | cam 11 (0 gated) glitches 0
+[INFO] [1796511671.794821041] [tag_detector]: 4.4 frames/s, tag 3 published 22, too weak 0, last decision margin 119
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.007±0.010 y=-0.000±0.010 th=-0.3deg | odom x=0.007 y=+0.000 | cam 20 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.057±0.011 y=-0.000±0.010 th=-0.0deg | odom x=0.057 y=+0.000 | cam 27 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.127±0.012 y=-0.000±0.009 th=+0.2deg | odom x=0.127 y=+0.000 | cam 36 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.205±0.014 y=+0.000±0.009 th=+0.5deg | odom x=0.205 y=+0.001 | cam 44 (0 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.279±0.015 y=+0.001±0.009 th=+0.4deg | odom x=0.279 y=+0.001 | cam 53 (0 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.357±0.016 y=+0.002±0.008 th=+0.4deg | odom x=0.358 y=+0.002 | cam 60 (0 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.431±0.017 y=+0.002±0.008 th=+0.7deg | odom x=0.432 y=+0.002 | cam 68 (1 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.509±0.018 y=+0.003±0.008 th=+0.8deg | odom x=0.510 y=+0.002 | cam 77 (3 gated) glitches 0
+[INFO] [1796511675.456907527] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 118
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.583±0.019 y=+0.004±0.007 th=+0.9deg | odom x=0.584 y=+0.003 | cam 84 (5 gated) glitches 0
+[WARN] [1796511676.043485319] [robomaster_sim]: odometry pose glitch injected
+[tag_detector-1] [INFO] [1796511676.073315822] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.632±0.019 y=+0.005±0.007 th=+0.2deg | odom x=0.632 y=+0.003 | cam 93 (7 gated) glitches 2
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.705±0.020 y=+0.005±0.007 th=+0.1deg | odom x=0.705 y=+0.004 | cam 101 (10 gated) glitches 2
+[INFO] [1796511676.867662305] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.784±0.021 y=+0.006±0.006 th=+0.2deg | odom x=0.784 y=+0.004 | cam 110 (12 gated) glitches 2
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.857±0.021 y=+0.007±0.006 th=+0.2deg | odom x=0.857 y=+0.004 | cam 118 (15 gated) glitches 2
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.935±0.022 y=+0.007±0.006 th=+0.2deg | odom x=0.935 y=+0.005 | cam 127 (17 gated) glitches 2
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.008±0.023 y=+0.008±0.006 th=+0.2deg | odom x=1.009 y=+0.005 | cam 135 (20 gated) glitches 2
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.077±0.023 y=+0.009±0.006 th=+0.1deg | odom x=1.076 y=+0.006 | cam 144 (22 gated) glitches 2
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.123±0.023 y=+0.009±0.006 th=-0.1deg | odom x=1.122 y=+0.006 | cam 152 (28 gated) glitches 2
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.160±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.160 y=+0.006 | cam 161 (31 gated) glitches 2
+[INFO] [1796511680.354735161] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s DRIVE  EKF x=1.196±0.023 y=+0.009±0.006 th=-0.4deg | odom x=1.194 y=+0.006 | cam 169 (37 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511680.865772462] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[tag_detector-1] [INFO] [1796511681.086186549] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 118
+[drive_node-2] t= 11.0s STOP   EKF x=1.218±0.023 y=+0.008±0.006 th=-0.2deg | odom x=1.219 y=+0.006 | cam 178 (42 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511681.815946092] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.222±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.222 y=+0.006 | cam 186 (48 gated) glitches 2
+[INFO] [1796511681.857068739] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t= 12.0s SETTLE EKF x=1.222±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.222 y=+0.006 | cam 195 (57 gated) glitches 2
+[drive_node-2] t= 12.5s SETTLE EKF x=1.223±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.223 y=+0.006 | cam 203 (65 gated) glitches 2
+[drive_node-2] t= 13.0s SETTLE EKF x=1.222±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.222 y=+0.006 | cam 212 (74 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511683.816086932] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] t= 13.5s DONE   EKF x=1.223±0.023 y=+0.009±0.006 th=-0.3deg | odom x=1.223 y=+0.006 | cam 220 (82 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511683.818545010] [bearing_drive]: Trial 3 done (path_length reached). odometry (1.223, +0.006) m, EKF (1.223±0.023, +0.009±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_03/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 3 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 3 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 608833]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 608832]
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 3 --front-rear 1.2367 -0.0016 -0.0008 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.2367 m, y = -0.0012 m (heading from the tape -0.14 deg)
+trial 3: tape (1.2367, -0.0012)
+  odometry only (1.2230, +0.0063)  error 1.56 cm
+  EKF           (1.2231, +0.0086)  error 1.68 cm   |ex| 1.36 vs sigma_x 2.33 cm, |ey| 0.98 vs sigma_y 0.59 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_03/measured.json
+3 trial(s) measured: 01, 02, 03
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=4
+
+=== step 9: trial 4 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 140 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_04_truth.json &
+[INFO] [1796511685.234928962] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[INFO] [1796511685.519726611] [robomaster_sim]: sim robot seed 140: start error (-4.7 mm, +7.2 mm, -0.68 deg), odometry scale +2.74 %, gyro bias -0.0033 rad/s
+[INFO] [1796511686.874627388] [tag_detector]: 4.0 frames/s, tag 3 published 20, too weak 0, last decision margin 118
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=4 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-01-28-223619-Elzoz-IdeaPad-Gaming-3-608909
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [608913]
+[INFO] [tag_detector-1]: process started with pid [608912]
+[drive_node-2] [0m[INFO] [1796511688.955162232] [bearing_drive]: Trial 4: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_04[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511689.146426354] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s WAIT   EKF x=0.000±0.010 y=-0.000±0.010 th=-0.5deg | odom x=0.000 y=-0.000 | cam 4 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511689.732405256] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.000±0.010 y=-0.000±0.010 th=-0.5deg | odom x=-0.000 y=+0.000 | cam 12 (0 gated) glitches 0
+[INFO] [1796511690.294167810] [tag_detector]: 4.4 frames/s, tag 3 published 22, too weak 0, last decision margin 119
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.018±0.010 y=-0.000±0.010 th=-0.4deg | odom x=0.018 y=-0.000 | cam 19 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.079±0.011 y=-0.001±0.010 th=-0.1deg | odom x=0.079 y=-0.000 | cam 27 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.156±0.013 y=-0.001±0.009 th=+0.1deg | odom x=0.156 y=-0.000 | cam 34 (0 gated) glitches 0
+[INFO] [1796511691.734699319] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.230±0.014 y=-0.000±0.009 th=+0.3deg | odom x=0.230 y=-0.001 | cam 42 (0 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.308±0.015 y=+0.000±0.008 th=+0.5deg | odom x=0.309 y=-0.001 | cam 50 (0 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.383±0.016 y=+0.001±0.008 th=+0.8deg | odom x=0.384 y=-0.001 | cam 57 (0 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.462±0.017 y=+0.002±0.008 th=+0.8deg | odom x=0.463 y=-0.001 | cam 66 (0 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.538±0.018 y=+0.003±0.007 th=+1.1deg | odom x=0.539 y=-0.001 | cam 73 (2 gated) glitches 0
+[tag_detector-1] [INFO] [1796511694.155348809] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.617±0.019 y=+0.005±0.007 th=+0.9deg | odom x=0.618 y=-0.001 | cam 82 (3 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.693±0.020 y=+0.006±0.007 th=+1.1deg | odom x=0.694 y=-0.001 | cam 88 (5 gated) glitches 0
+[INFO] [1796511695.430932128] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.769±0.021 y=+0.008±0.007 th=+1.8deg | odom x=0.771 y=-0.001 | cam 98 (9 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.844±0.021 y=+0.011±0.006 th=+1.9deg | odom x=0.847 y=-0.002 | cam 106 (11 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.925±0.022 y=+0.013±0.006 th=+1.4deg | odom x=0.926 y=-0.002 | cam 114 (12 gated) glitches 0
+[INFO] [1796511696.862445331] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.997±0.023 y=+0.016±0.006 th=+2.4deg | odom x=1.001 y=-0.002 | cam 122 (15 gated) glitches 0
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.070±0.023 y=+0.019±0.006 th=+1.8deg | odom x=1.072 y=-0.002 | cam 130 (17 gated) glitches 0
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.114±0.024 y=+0.021±0.006 th=+2.3deg | odom x=1.118 y=-0.002 | cam 139 (20 gated) glitches 0
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.154±0.024 y=+0.022±0.006 th=+2.1deg | odom x=1.157 y=-0.002 | cam 147 (22 gated) glitches 0
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.191±0.024 y=+0.024±0.006 th=+1.9deg | odom x=1.192 y=-0.002 | cam 156 (25 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511699.032148324] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[tag_detector-1] [INFO] [1796511699.419684148] [tag_detector]: 6.2 frames/s, tag 3 published 31, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s STOP   EKF x=1.210±0.024 y=+0.024±0.006 th=+2.1deg | odom x=1.213 y=-0.002 | cam 165 (27 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511699.732157965] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.0s SETTLE EKF x=1.216±0.024 y=+0.025±0.006 th=+2.0deg | odom x=1.216 y=-0.002 | cam 174 (34 gated) glitches 0
+[INFO] [1796511700.420992028] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t= 11.5s SETTLE EKF x=1.216±0.024 y=+0.025±0.006 th=+1.9deg | odom x=1.216 y=-0.002 | cam 182 (42 gated) glitches 0
+[drive_node-2] t= 12.0s SETTLE EKF x=1.235±0.023 y=+0.028±0.006 th=+2.1deg | odom x=1.215 y=-0.002 | cam 191 (45 gated) glitches 0
+[drive_node-2] t= 12.5s SETTLE EKF x=1.235±0.021 y=+0.028±0.006 th=+2.0deg | odom x=1.216 y=-0.002 | cam 199 (45 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511701.782338849] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511701.784709905] [bearing_drive]: Trial 4 done (path_length reached). odometry (1.216, -0.002) m, EKF (1.233±0.021, +0.027±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_04/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 4 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 4 <x> <y>)
+[INFO] [1796511701.862603015] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[INFO] [drive_node-2]: process has finished cleanly [pid 608913]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 608912]
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 4 --front-rear 1.1776 0.0140 0.0098 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.1776 m, y = +0.0119 m (heading from the tape +0.76 deg)
+trial 4: tape (1.1776, +0.0119)
+  odometry only (1.2162, -0.0023)  error 4.11 cm
+  EKF           (1.2330, +0.0274)  error 5.75 cm   |ex| 5.54 vs sigma_x 2.13 cm, |ey| 1.55 vs sigma_y 0.58 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_04/measured.json
+4 trial(s) measured: 01, 02, 03, 04
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=5
+
+=== step 9: trial 5 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 150 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_05_truth.json &
+[INFO] [1796511703.428396998] [robomaster_sim]: sim robot seed 150: start error (+0.3 mm, +3.6 mm, +0.24 deg), odometry scale +2.31 %, gyro bias -0.0016 rad/s
+[INFO] [1796511705.216634180] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=5 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-01-46-116870-Elzoz-IdeaPad-Gaming-3-610160
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [610164]
+[INFO] [tag_detector-1]: process started with pid [610163]
+[INFO] [1796511706.742420330] [tag_detector]: 3.6 frames/s, tag 3 published 18, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511706.839418216] [bearing_drive]: Trial 5: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_05[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511707.033054372] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s WAIT   EKF x=-0.001±0.010 y=+0.000±0.010 th=+0.3deg | odom x=-0.000 y=+0.000 | cam 5 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511707.669363504] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.000±0.010 y=+0.000±0.010 th=+0.3deg | odom x=-0.000 y=+0.000 | cam 12 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.009±0.010 y=+0.000±0.010 th=+0.4deg | odom x=0.009 y=-0.000 | cam 20 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.063±0.011 y=+0.001±0.010 th=+0.6deg | odom x=0.063 y=-0.000 | cam 27 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.131±0.012 y=+0.001±0.009 th=+0.5deg | odom x=0.132 y=-0.001 | cam 35 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.223±0.014 y=+0.002±0.009 th=+0.4deg | odom x=0.224 y=-0.001 | cam 42 (0 gated) glitches 0
+[INFO] [1796511710.228395025] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 120
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.284±0.015 y=+0.003±0.009 th=+0.4deg | odom x=0.284 y=-0.002 | cam 50 (0 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.376±0.016 y=+0.003±0.008 th=+0.5deg | odom x=0.377 y=-0.003 | cam 57 (0 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.438±0.017 y=+0.004±0.008 th=+0.6deg | odom x=0.438 y=-0.003 | cam 65 (0 gated) glitches 0
+[INFO] [1796511711.728428939] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.530±0.018 y=+0.005±0.007 th=+0.7deg | odom x=0.530 y=-0.004 | cam 72 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511712.037718116] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.583±0.019 y=+0.006±0.007 th=+0.7deg | odom x=0.584 y=-0.005 | cam 80 (0 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.682±0.020 y=+0.007±0.007 th=+0.9deg | odom x=0.683 y=-0.006 | cam 87 (0 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.745±0.021 y=+0.008±0.007 th=+0.8deg | odom x=0.745 y=-0.006 | cam 94 (0 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.836±0.022 y=+0.009±0.006 th=+1.1deg | odom x=0.837 y=-0.007 | cam 102 (0 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.901±0.022 y=+0.010±0.006 th=+1.2deg | odom x=0.902 y=-0.008 | cam 108 (0 gated) glitches 0
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.989±0.023 y=+0.012±0.006 th=+1.2deg | odom x=0.990 y=-0.009 | cam 117 (0 gated) glitches 0
+[INFO] [1796511715.184625516] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 118
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.046±0.023 y=+0.014±0.006 th=+1.3deg | odom x=1.048 y=-0.009 | cam 123 (0 gated) glitches 0
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.111±0.024 y=+0.015±0.006 th=+1.3deg | odom x=1.112 y=-0.010 | cam 132 (0 gated) glitches 0
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.141±0.024 y=+0.016±0.006 th=+1.4deg | odom x=1.143 y=-0.010 | cam 138 (0 gated) glitches 0
+[INFO] [1796511716.795287902] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.184±0.024 y=+0.017±0.006 th=+1.5deg | odom x=1.187 y=-0.010 | cam 147 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511717.028037431] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[tag_detector-1] [INFO] [1796511717.186141837] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s STOP   EKF x=1.208±0.024 y=+0.017±0.006 th=+1.6deg | odom x=1.211 y=-0.010 | cam 153 (0 gated) glitches 0
+[drive_node-2] t= 11.0s STOP   EKF x=1.225±0.024 y=+0.019±0.006 th=+1.5deg | odom x=1.220 y=-0.011 | cam 162 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511717.869464766] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.235±0.023 y=+0.020±0.006 th=+1.6deg | odom x=1.220 y=-0.011 | cam 168 (0 gated) glitches 0
+[drive_node-2] t= 12.0s SETTLE EKF x=1.234±0.022 y=+0.020±0.006 th=+1.6deg | odom x=1.220 y=-0.011 | cam 177 (0 gated) glitches 0
+[drive_node-2] t= 12.5s SETTLE EKF x=1.233±0.022 y=+0.020±0.006 th=+1.5deg | odom x=1.220 y=-0.011 | cam 183 (0 gated) glitches 0
+[drive_node-2] t= 13.0s SETTLE EKF x=1.232±0.022 y=+0.020±0.006 th=+1.5deg | odom x=1.220 y=-0.011 | cam 192 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511719.919621076] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511719.923715475] [bearing_drive]: Trial 5 done (path_length reached). odometry (1.220, -0.011) m, EKF (1.232±0.022, +0.020±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_05/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 5 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 5 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 610164]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 610163]
+[INFO] [1796511720.467641164] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 119
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 5 --front-rear 1.1931 0.0141 0.0026 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.1932 m, y = +0.0083 m (heading from the tape +2.07 deg)
+trial 5: tape (1.1932, +0.0083)
+  odometry only (1.2205, -0.0105)  error 3.31 cm
+  EKF           (1.2323, +0.0199)  error 4.07 cm   |ex| 3.91 vs sigma_x 2.23 cm, |ey| 1.16 vs sigma_y 0.59 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_05/measured.json
+5 trial(s) measured: 01, 02, 03, 04, 05
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=6
+
+=== step 9: trial 6 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 160 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_06_truth.json &
+[INFO] [1796511721.572624500] [robomaster_sim]: sim robot seed 160: start error (-5.5 mm, +1.6 mm, -0.54 deg), odometry scale +1.59 %, gyro bias -0.0003 rad/s
+[INFO] [1796511721.706581421] [tag_detector]: 4.0 frames/s, tag 3 published 20, too weak 0, last decision margin 118
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=6 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-02-04-256617-Elzoz-IdeaPad-Gaming-3-611402
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [611406]
+[INFO] [tag_detector-1]: process started with pid [611405]
+[drive_node-2] [0m[INFO] [1796511724.985064569] [bearing_drive]: Trial 6: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_06[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[INFO] [1796511725.220704427] [tag_detector]: 4.6 frames/s, tag 3 published 23, too weak 0, last decision margin 119
+[drive_node-2] t=  0.5s WAIT   EKF x=-0.000±0.010 y=-0.000±0.010 th=-0.5deg | odom x=-0.000 y=+0.000 | cam 6 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511725.503379590] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] [0m[INFO] [1796511725.864345333] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.001±0.010 y=-0.000±0.010 th=-0.5deg | odom x=-0.001 y=+0.000 | cam 11 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.005±0.010 y=-0.000±0.010 th=-0.5deg | odom x=0.004 y=-0.000 | cam 20 (0 gated) glitches 0
+[INFO] [1796511726.790683334] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.058±0.011 y=-0.001±0.010 th=-0.4deg | odom x=0.059 y=-0.000 | cam 26 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.123±0.012 y=-0.001±0.009 th=-0.4deg | odom x=0.123 y=-0.000 | cam 32 (1 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.215±0.014 y=-0.002±0.009 th=-0.5deg | odom x=0.215 y=-0.001 | cam 41 (1 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.276±0.015 y=-0.002±0.009 th=-0.6deg | odom x=0.276 y=-0.002 | cam 47 (1 gated) glitches 0
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.366±0.016 y=-0.003±0.008 th=-0.5deg | odom x=0.367 y=-0.003 | cam 56 (1 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.426±0.017 y=-0.004±0.008 th=-0.2deg | odom x=0.427 y=-0.003 | cam 62 (3 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.519±0.018 y=-0.004±0.008 th=-0.5deg | odom x=0.519 y=-0.004 | cam 71 (5 gated) glitches 0
+[INFO] [1796511730.350436156] [tag_detector]: 5.2 frames/s, tag 3 published 26, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.580±0.019 y=-0.004±0.007 th=-0.5deg | odom x=0.581 y=-0.005 | cam 78 (6 gated) glitches 0
+[tag_detector-1] [INFO] [1796511730.579027381] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.670±0.020 y=-0.005±0.007 th=+0.1deg | odom x=0.671 y=-0.005 | cam 85 (7 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.732±0.020 y=-0.005±0.007 th=-0.2deg | odom x=0.733 y=-0.006 | cam 94 (10 gated) glitches 0
+[INFO] [1796511731.799754255] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.823±0.021 y=-0.005±0.006 th=-0.3deg | odom x=0.824 y=-0.007 | cam 100 (12 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.874±0.022 y=-0.005±0.006 th=+0.4deg | odom x=0.876 y=-0.007 | cam 109 (15 gated) glitches 0
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.974±0.023 y=-0.004±0.006 th=+0.4deg | odom x=0.976 y=-0.008 | cam 117 (17 gated) glitches 0
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.033±0.023 y=-0.005±0.006 th=+0.6deg | odom x=1.035 y=-0.009 | cam 126 (22 gated) glitches 0
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.101±0.024 y=-0.004±0.006 th=+0.5deg | odom x=1.103 y=-0.010 | cam 135 (25 gated) glitches 0
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.134±0.024 y=-0.003±0.006 th=+0.3deg | odom x=1.134 y=-0.010 | cam 144 (28 gated) glitches 0
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.178±0.024 y=-0.003±0.006 th=+0.3deg | odom x=1.177 y=-0.010 | cam 152 (30 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511735.313639041] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[INFO] [1796511735.321478142] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s STOP   EKF x=1.208±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.207 y=-0.010 | cam 161 (32 gated) glitches 0
+[tag_detector-1] [INFO] [1796511735.568847493] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 118
+[drive_node-2] t= 11.0s STOP   EKF x=1.220±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.219 y=-0.010 | cam 169 (35 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511736.163510519] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.221±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.220 y=-0.010 | cam 179 (45 gated) glitches 0
+[INFO] [1796511736.912522564] [tag_detector]: 6.4 frames/s, tag 3 published 32, too weak 0, last decision margin 118
+[drive_node-2] t= 12.0s SETTLE EKF x=1.221±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.220 y=-0.010 | cam 187 (53 gated) glitches 0
+[drive_node-2] t= 12.5s SETTLE EKF x=1.221±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.220 y=-0.010 | cam 197 (63 gated) glitches 0
+[drive_node-2] t= 13.0s SETTLE EKF x=1.221±0.024 y=-0.003±0.006 th=+0.1deg | odom x=1.220 y=-0.010 | cam 204 (70 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511738.164019245] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511738.166112191] [bearing_drive]: Trial 6 done (path_length reached). odometry (1.220, -0.010) m, EKF (1.221±0.024, -0.003±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_06/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 6 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 6 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 611406]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 611405]
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 6 --front-rear 1.1953 -0.0215 -0.0147 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.1953 m, y = -0.0181 m (heading from the tape -1.23 deg)
+trial 6: tape (1.1953, -0.0181)
+  odometry only (1.2200, -0.0102)  error 2.58 cm
+  EKF           (1.2214, -0.0027)  error 3.03 cm   |ex| 2.61 vs sigma_x 2.37 cm, |ey| 1.54 vs sigma_y 0.59 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_06/measured.json
+6 trial(s) measured: 01, 02, 03, 04, 05, 06
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=7
+
+=== step 9: trial 7 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 170 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_07_truth.json &
+[INFO] [1796511739.786445356] [robomaster_sim]: sim robot seed 170: start error (-1.5 mm, +7.3 mm, -0.44 deg), odometry scale +2.90 %, gyro bias +0.0030 rad/s
+[INFO] [1796511740.262648005] [tag_detector]: 5.4 frames/s, tag 3 published 27, too weak 0, last decision margin 120
+[INFO] [1796511741.807198886] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=7 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-02-22-472938-Elzoz-IdeaPad-Gaming-3-612651
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [612655]
+[INFO] [tag_detector-1]: process started with pid [612654]
+[drive_node-2] [0m[INFO] [1796511743.231606903] [bearing_drive]: Trial 7: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_07[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511743.417756451] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s WAIT   EKF x=0.001±0.010 y=-0.000±0.010 th=-0.2deg | odom x=0.001 y=+0.000 | cam 6 (0 gated) glitches 0
+[drive_node-2] [0m[INFO] [1796511743.914474049] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=0.001±0.010 y=-0.000±0.010 th=-0.1deg | odom x=0.001 y=+0.000 | cam 15 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.021±0.010 y=-0.000±0.010 th=-0.1deg | odom x=0.021 y=+0.000 | cam 24 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.084±0.011 y=-0.000±0.010 th=+0.1deg | odom x=0.084 y=+0.000 | cam 32 (0 gated) glitches 0
+[INFO] [1796511745.456181816] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.162±0.013 y=+0.000±0.009 th=+0.2deg | odom x=0.162 y=+0.001 | cam 42 (0 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.238±0.014 y=+0.000±0.009 th=+0.2deg | odom x=0.238 y=+0.001 | cam 50 (0 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.318±0.015 y=+0.000±0.008 th=-0.1deg | odom x=0.318 y=+0.001 | cam 59 (2 gated) glitches 0
+[INFO] [1796511746.989024996] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.392±0.016 y=+0.001±0.008 th=+0.0deg | odom x=0.392 y=+0.001 | cam 67 (2 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.471±0.017 y=+0.001±0.008 th=-0.2deg | odom x=0.471 y=+0.002 | cam 76 (3 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.546±0.018 y=+0.001±0.007 th=-0.1deg | odom x=0.546 y=+0.002 | cam 83 (3 gated) glitches 0
+[tag_detector-1] [INFO] [1796511748.556086415] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.625±0.019 y=+0.001±0.007 th=+0.1deg | odom x=0.625 y=+0.002 | cam 90 (4 gated) glitches 0
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.700±0.020 y=+0.001±0.007 th=+0.2deg | odom x=0.700 y=+0.003 | cam 99 (7 gated) glitches 0
+[WARN] [1796511749.485800918] [robomaster_sim]: odometry pose glitch injected
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.749±0.020 y=+0.001±0.007 th=-0.2deg | odom x=0.749 y=+0.003 | cam 108 (10 gated) glitches 2
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.814±0.021 y=+0.000±0.006 th=-0.4deg | odom x=0.813 y=+0.003 | cam 117 (13 gated) glitches 2
+[INFO] [1796511750.324232540] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 119
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.903±0.022 y=-0.000±0.006 th=-0.2deg | odom x=0.903 y=+0.003 | cam 125 (15 gated) glitches 2
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.980±0.023 y=-0.001±0.006 th=-1.1deg | odom x=0.978 y=+0.004 | cam 134 (20 gated) glitches 2
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.053±0.023 y=-0.002±0.006 th=-0.3deg | odom x=1.054 y=+0.004 | cam 140 (22 gated) glitches 2
+[INFO] [1796511751.873982161] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.104±0.024 y=-0.002±0.006 th=-0.6deg | odom x=1.103 y=+0.004 | cam 151 (27 gated) glitches 2
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.146±0.024 y=-0.002±0.006 th=-0.7deg | odom x=1.144 y=+0.004 | cam 158 (29 gated) glitches 2
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.184±0.024 y=-0.003±0.006 th=-1.0deg | odom x=1.179 y=+0.004 | cam 167 (34 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511753.562828285] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[tag_detector-1] [INFO] [1796511753.577635212] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s STOP   EKF x=1.218±0.024 y=-0.003±0.006 th=-1.0deg | odom x=1.213 y=+0.004 | cam 175 (36 gated) glitches 2
+[drive_node-2] t= 11.0s STOP   EKF x=1.227±0.024 y=-0.003±0.006 th=-1.1deg | odom x=1.221 y=+0.005 | cam 184 (44 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511754.313016747] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.228±0.024 y=-0.003±0.006 th=-1.0deg | odom x=1.222 y=+0.005 | cam 192 (52 gated) glitches 2
+[drive_node-2] t= 12.0s SETTLE EKF x=1.227±0.024 y=-0.003±0.006 th=-0.9deg | odom x=1.221 y=+0.005 | cam 201 (61 gated) glitches 2
+[INFO] [1796511755.425734082] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t= 12.5s SETTLE EKF x=1.228±0.024 y=-0.003±0.006 th=-0.8deg | odom x=1.222 y=+0.005 | cam 209 (69 gated) glitches 2
+[drive_node-2] t= 13.0s SETTLE EKF x=1.228±0.024 y=-0.003±0.006 th=-0.7deg | odom x=1.222 y=+0.005 | cam 219 (79 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511756.313048673] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511756.314929161] [bearing_drive]: Trial 7 done (path_length reached). odometry (1.222, +0.005) m, EKF (1.228±0.024, -0.003±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_07/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 7 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 7 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 612655]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 612654]
+[INFO] [1796511756.997391158] [tag_detector]: 6.4 frames/s, tag 3 published 32, too weak 0, last decision margin 119
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 7 --front-rear 1.2111 -0.0239 -0.0114 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.2112 m, y = -0.0176 m (heading from the tape -2.25 deg)
+trial 7: tape (1.2112, -0.0176)
+  odometry only (1.2221, +0.0045)  error 2.46 cm
+  EKF           (1.2283, -0.0033)  error 2.22 cm   |ex| 1.70 vs sigma_x 2.38 cm, |ey| 1.43 vs sigma_y 0.59 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_07/measured.json
+7 trial(s) measured: 01, 02, 03, 04, 05, 06, 07
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=8
+
+=== step 9: trial 8 (attempt 1)
+$ /home/elzoz/rm_venv/bin/python3 /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim/robomaster_sim.py --seed 180 --truth-out /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/sim_trial_08_truth.json &
+[INFO] [1796511757.995446805] [robomaster_sim]: sim robot seed 180: start error (+1.7 mm, -2.9 mm, -0.60 deg), odometry scale +1.94 %, gyro bias -0.0014 rad/s
+$ ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=8 repo_root:=/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim
+[INFO] [1796511760.477620023] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 118
+[INFO] [launch]: All log files can be found below /home/elzoz/.ros/log/2026-12-06-01-02-40-697731-Elzoz-IdeaPad-Gaming-3-613901
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-2]: process started with pid [613905]
+[INFO] [tag_detector-1]: process started with pid [613904]
+[drive_node-2] [0m[INFO] [1796511761.360988281] [bearing_drive]: Trial 8: drive 1.20 m, tag at (2.007, 0.439) m, cam_offset -0.004 m, alpha 633.6 px. Logging to /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_08[0m
+[drive_node-2] t=  0.1s WAIT   EKF x=0.000±0.010 y=+0.000±0.010 th=+0.0deg | odom x=0.000 y=+0.000 | cam 0 (0 gated) glitches 0
+[tag_detector-1] [INFO] [1796511761.658736262] [tag_detector]: Tag 3 on camera/image_color: beta = atan((632 - u)/633.6), min margin 20
+[drive_node-2] t=  0.5s WAIT   EKF x=-0.000±0.010 y=-0.000±0.010 th=-0.7deg | odom x=-0.001 y=+0.000 | cam 6 (0 gated) glitches 0
+[INFO] [1796511761.866092681] [tag_detector]: 4.8 frames/s, tag 3 published 24, too weak 0, last decision margin 119
+[drive_node-2] [0m[INFO] [1796511762.093294408] [bearing_drive]: WAIT -> DRIVE[0m
+[drive_node-2] t=  1.0s DRIVE  EKF x=-0.000±0.010 y=-0.000±0.010 th=-0.7deg | odom x=-0.000 y=-0.000 | cam 12 (0 gated) glitches 0
+[drive_node-2] t=  1.5s DRIVE  EKF x=0.016±0.010 y=-0.001±0.010 th=-0.6deg | odom x=0.016 y=-0.000 | cam 20 (0 gated) glitches 0
+[drive_node-2] t=  2.0s DRIVE  EKF x=0.080±0.011 y=-0.001±0.010 th=-0.3deg | odom x=0.080 y=-0.000 | cam 29 (0 gated) glitches 0
+[drive_node-2] t=  2.5s DRIVE  EKF x=0.153±0.013 y=-0.001±0.009 th=+0.0deg | odom x=0.153 y=-0.000 | cam 36 (1 gated) glitches 0
+[drive_node-2] t=  3.0s DRIVE  EKF x=0.231±0.014 y=-0.001±0.009 th=-0.1deg | odom x=0.231 y=-0.001 | cam 45 (2 gated) glitches 0
+[drive_node-2] t=  3.5s DRIVE  EKF x=0.305±0.015 y=-0.001±0.008 th=+0.2deg | odom x=0.306 y=-0.001 | cam 53 (4 gated) glitches 0
+[INFO] [1796511765.339241001] [tag_detector]: 5.6 frames/s, tag 3 published 28, too weak 0, last decision margin 118
+[drive_node-2] t=  4.0s DRIVE  EKF x=0.384±0.016 y=-0.001±0.008 th=+0.1deg | odom x=0.385 y=-0.001 | cam 62 (7 gated) glitches 0
+[drive_node-2] t=  4.5s DRIVE  EKF x=0.458±0.017 y=-0.001±0.008 th=+0.2deg | odom x=0.459 y=-0.001 | cam 70 (8 gated) glitches 0
+[drive_node-2] t=  5.0s DRIVE  EKF x=0.536±0.018 y=-0.001±0.007 th=+0.2deg | odom x=0.537 y=-0.002 | cam 79 (11 gated) glitches 0
+[tag_detector-1] [INFO] [1796511766.672340443] [tag_detector]: 4.4 frames/s, tag 3 published 22, too weak 0, last decision margin 119
+[drive_node-2] t=  5.5s DRIVE  EKF x=0.610±0.019 y=-0.001±0.007 th=+0.4deg | odom x=0.611 y=-0.002 | cam 86 (12 gated) glitches 0
+[INFO] [1796511767.010013428] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t=  6.0s DRIVE  EKF x=0.689±0.020 y=-0.000±0.007 th=+0.5deg | odom x=0.690 y=-0.002 | cam 96 (15 gated) glitches 0
+[drive_node-2] t=  6.5s DRIVE  EKF x=0.763±0.021 y=+0.000±0.007 th=+0.6deg | odom x=0.764 y=-0.002 | cam 104 (17 gated) glitches 0
+[drive_node-2] t=  7.0s DRIVE  EKF x=0.841±0.021 y=+0.001±0.006 th=+1.0deg | odom x=0.843 y=-0.003 | cam 113 (20 gated) glitches 0
+[drive_node-2] t=  7.5s DRIVE  EKF x=0.915±0.022 y=+0.002±0.006 th=+0.8deg | odom x=0.917 y=-0.003 | cam 121 (22 gated) glitches 0
+[WARN] [1796511769.295185520] [robomaster_sim]: odometry pose glitch injected
+[drive_node-2] t=  8.0s DRIVE  EKF x=0.976±0.023 y=+0.003±0.006 th=+0.9deg | odom x=0.978 y=-0.003 | cam 130 (25 gated) glitches 1
+[drive_node-2] t=  8.5s DRIVE  EKF x=1.034±0.023 y=+0.004±0.006 th=+0.5deg | odom x=1.035 y=-0.003 | cam 138 (29 gated) glitches 2
+[drive_node-2] t=  9.0s DRIVE  EKF x=1.094±0.023 y=+0.005±0.006 th=+0.5deg | odom x=1.095 y=-0.003 | cam 145 (31 gated) glitches 2
+[INFO] [1796511770.351540055] [tag_detector]: 5.8 frames/s, tag 3 published 29, too weak 0, last decision margin 119
+[drive_node-2] t=  9.5s DRIVE  EKF x=1.137±0.024 y=+0.005±0.006 th=+0.2deg | odom x=1.135 y=-0.004 | cam 154 (34 gated) glitches 2
+[drive_node-2] t= 10.0s DRIVE  EKF x=1.175±0.024 y=+0.005±0.006 th=+0.1deg | odom x=1.172 y=-0.004 | cam 162 (36 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511771.742615647] [bearing_drive]: DRIVE -> STOP (path_length reached)[0m
+[tag_detector-1] [INFO] [1796511771.798050673] [tag_detector]: 5.0 frames/s, tag 3 published 25, too weak 0, last decision margin 119
+[drive_node-2] t= 10.5s STOP   EKF x=1.208±0.024 y=+0.005±0.006 th=+0.2deg | odom x=1.207 y=-0.004 | cam 172 (39 gated) glitches 2
+[INFO] [1796511771.894911322] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+[drive_node-2] t= 11.0s STOP   EKF x=1.227±0.023 y=+0.006±0.006 th=+0.0deg | odom x=1.219 y=-0.004 | cam 180 (42 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511772.542205166] [bearing_drive]: STOP -> SETTLE[0m
+[drive_node-2] t= 11.5s SETTLE EKF x=1.229±0.023 y=+0.006±0.006 th=-0.0deg | odom x=1.221 y=-0.004 | cam 190 (52 gated) glitches 2
+[drive_node-2] t= 12.0s SETTLE EKF x=1.229±0.023 y=+0.006±0.006 th=-0.1deg | odom x=1.221 y=-0.004 | cam 198 (60 gated) glitches 2
+[drive_node-2] t= 12.5s SETTLE EKF x=1.228±0.023 y=+0.006±0.006 th=-0.1deg | odom x=1.220 y=-0.004 | cam 206 (68 gated) glitches 2
+[drive_node-2] t= 13.0s SETTLE EKF x=1.228±0.023 y=+0.006±0.006 th=-0.1deg | odom x=1.221 y=-0.004 | cam 214 (76 gated) glitches 2
+[drive_node-2] [0m[INFO] [1796511774.542591757] [bearing_drive]: SETTLE -> DONE (path_length reached)[0m
+[drive_node-2] [0m[INFO] [1796511774.545159697] [bearing_drive]: Trial 8 done (path_length reached). odometry (1.221, -0.004) m, EKF (1.229±0.023, +0.006±0.006) m. /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_08/summary.json[0m
+[drive_node-2] NEXT: tape the final robot centre, then run:
+[drive_node-2]   python3 scripts/add_measurement.py 8 --front-rear <X_front> <Y_front> <Y_rear>    (or: add_measurement.py 8 <x> <y>)
+[INFO] [drive_node-2]: process has finished cleanly [pid 613905]
+[INFO] [tag_detector-1]: sending signal 'SIGINT' to process[tag_detector-1]
+[INFO] [tag_detector-1]: process has finished cleanly [pid 613904]
+[INFO] [1796511775.332195382] [tag_detector]: 6.0 frames/s, tag 3 published 30, too weak 0, last decision margin 119
+$ /home/elzoz/rm_venv/bin/python3 scripts/add_measurement.py 8 --front-rear 1.2265 -0.0078 -0.0100 --note SIMULATION: tape readings = simulated truth + 2 mm noise
+robot centre: x = 1.2265 m, y = -0.0089 m (heading from the tape +0.40 deg)
+trial 8: tape (1.2265, -0.0089)
+  odometry only (1.2209, -0.0037)  error 0.76 cm
+  EKF           (1.2287, +0.0063)  error 1.54 cm   |ex| 0.22 vs sigma_x 2.35 cm, |ey| 1.52 vs sigma_y 0.60 cm
+-> /tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/data/trials/trial_08/measured.json
+8 trial(s) measured: 01, 02, 03, 04, 05, 06, 07, 08
+
+NEXT:
+  ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=9    # if you do more (max 10)
+  ./run_all.sh          # table, figures, filled report PDF, Overleaf zip and video
+
+=== step 10: run_all.sh
+$ bash run_all.sh
+== 1/5 replay: table and figures
+*** SIMULATED TRIALS (sim/robomaster_sim.py): not robot data ***
+| trial | odo_x | odo_y | ekf_x | ekf_y | meas_x | meas_y | err_odo | err_ekf | ex | ey | sig_x | sig_y | within_1sig_x | within_1sig_y | mean_nis |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 01 | 1.223 | -0.003 | 1.254 | 0.043 | 1.239 | 0.031 | 0.038 | 0.019 | 0.015 | 0.012 | 0.020 | 0.006 | True | False | 3.681 |
+| 02 | 1.223 | 0.000 | 1.246 | 0.002 | 1.203 | -0.019 | 0.027 | 0.048 | 0.043 | 0.021 | 0.023 | 0.006 | False | False | 20.465 |
+| 03 | 1.223 | 0.006 | 1.223 | 0.009 | 1.237 | -0.001 | 0.016 | 0.017 | -0.014 | 0.010 | 0.023 | 0.006 | True | False | 12.236 |
+| 04 | 1.216 | -0.002 | 1.233 | 0.027 | 1.178 | 0.012 | 0.041 | 0.058 | 0.055 | 0.016 | 0.021 | 0.006 | False | False | 4.147 |
+| 05 | 1.220 | -0.011 | 1.232 | 0.020 | 1.193 | 0.008 | 0.033 | 0.041 | 0.039 | 0.012 | 0.022 | 0.006 | False | False | 0.269 |
+| 06 | 1.220 | -0.010 | 1.221 | -0.003 | 1.195 | -0.018 | 0.026 | 0.030 | 0.026 | 0.015 | 0.024 | 0.006 | False | False | 9.612 |
+| 07 | 1.222 | 0.005 | 1.228 | -0.003 | 1.211 | -0.018 | 0.025 | 0.022 | 0.017 | 0.014 | 0.024 | 0.006 | True | False | 25.110 |
+| 08 | 1.221 | -0.004 | 1.229 | 0.006 | 1.227 | -0.009 | 0.008 | 0.015 | 0.002 | 0.015 | 0.023 | 0.006 | True | False | 9.832 |
+
+Mean position error, odometry only: 0.027 m
+Mean position error, EKF: 0.031 m
+Trials with |ex| <= sigma_x: 4/8; |ey| <= sigma_y: 0/8 (about 68 % expected)
+
+written: results/table.md, table.csv, summary.json, fig_trajectories.png, fig_gain_optional.png, fig_consistency.png
+NEXT:
+  python3 scripts/fill_report.py      (or ./run_all.sh for report PDF + Overleaf zip + video)
+python3: can't open file '/tmp/claude-1000/-home-elzoz-SCE672-Phase3-RoboMaster-Odometry/3dd6a697-3a36-4786-bb17-efc62c34ae88/scratchpad/simday2/phase4_sim/scripts/analysis_extra.py': [Errno 2] No such file or directory
+failed (2): bash run_all.sh
+[INFO] [1796511776.706871029] [tag_detector]: 5.2 frames/s, tag 3 published 26, too weak 0, last decision margin 119
+[WARN] [1796511778.133836382] [tag_detector]: No camera image for 2.4 s: re-subscribing
+[WARN] [1796511778.706254207] [tag_detector]: No camera image for 2.9 s: re-subscribing
+[INFO] [1796511780.133656909] [tag_detector]: 0.8 frames/s, tag 3 published 4, too weak 0, last decision margin 119
+[WARN] [1796511781.133658701] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511781.706929084] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511781.710151370] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511784.133628388] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511784.706879565] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511785.133605876] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511786.706552450] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511787.133668687] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511787.706927338] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511790.133719116] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511790.137187873] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511790.706653073] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511791.706819414] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511793.133656403] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511793.706927486] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511795.133667606] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511796.133625890] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511796.706805969] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511796.710280803] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511799.133626597] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511799.706881548] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511800.133609187] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511801.706980963] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511802.133617110] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511802.706495405] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511805.133383224] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511805.136855334] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511805.707055898] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511806.706998121] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511808.133648638] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511808.706869018] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511810.133527358] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511811.133652497] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511811.706917087] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511811.710324454] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511814.133627304] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511814.706896364] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511815.133614716] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511816.706865741] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511817.133534646] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511817.706878088] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511820.133712906] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511820.137039326] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511820.706656993] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511821.706725074] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511823.133648468] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511823.706482695] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511825.133590052] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511826.133625727] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511826.706533009] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511826.709532500] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511829.133475807] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511829.706886299] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511830.133587331] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511831.706531897] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511832.133744939] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511832.706629593] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511835.133649988] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511835.137068599] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511835.706500280] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511836.706549787] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511838.133644856] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511838.706666121] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511840.133594897] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511841.133685052] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511841.706763798] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511841.709981195] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511844.133625028] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511844.706951572] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511845.133707991] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511846.706490109] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511847.133653286] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511847.706521878] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511850.133488433] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511850.136879317] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511850.706792489] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511851.706876431] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511853.133654563] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511853.706672128] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511855.133618160] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511856.133503542] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511856.706888755] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511856.710188356] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511859.133640132] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511859.706742207] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511860.133596126] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511861.707132959] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511862.133641301] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511862.706669274] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511865.133616840] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511865.136989704] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511865.707007221] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511866.706461962] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511868.133647974] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511868.706650595] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511870.133593768] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511871.133725695] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511871.706487572] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511871.709635058] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511874.133638312] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511874.706513053] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511875.133618892] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511876.706879437] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511877.133640747] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511877.706550200] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511880.133640041] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511880.136982455] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511880.706668155] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511881.706689944] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511883.133487990] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511883.706527140] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511885.133619848] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511886.133638984] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511886.706884027] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511886.710015379] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511889.133629343] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511889.706912521] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511890.133579965] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511891.706905536] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511892.133164407] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511892.706901416] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511895.133364365] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511895.136726055] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511895.706685188] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511896.706874949] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511898.133610211] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511898.707031815] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511900.133625300] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511901.133498748] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511901.706983560] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511901.710336590] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511904.133632432] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511904.706917636] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511905.133614695] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511906.706539798] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511907.133600732] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511907.706707491] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511910.133633847] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511910.137020401] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511910.706089542] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511911.706576552] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511913.133389622] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511913.706522364] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511915.133631982] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511916.133432658] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511916.706992342] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511916.710341181] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511919.133642687] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511919.706847087] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511920.133580604] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511921.706468277] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511922.133612952] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511922.706494753] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511925.133255241] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511925.136463838] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511925.706844469] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511926.706951962] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511928.133641486] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511928.706905321] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511930.133594427] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511931.133611894] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511931.706929439] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511931.710286450] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511934.133715284] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511934.706832452] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511935.133604034] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511936.706841339] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511937.133641137] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511937.706436894] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511940.132986817] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511940.134745151] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511940.706183885] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511941.706463470] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511943.133642938] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511943.706884356] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511945.133588062] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511946.133726638] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511946.706934602] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511946.710193625] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511949.133553951] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511949.706537933] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511950.133669131] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511951.706746642] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511952.133628016] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511952.706904425] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511955.133646838] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511955.137593662] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511955.706877292] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511956.706403218] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511958.133625782] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511958.706664381] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511960.133168064] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511961.133652499] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511961.706441065] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511961.709848432] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511964.133645135] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511964.706925736] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511965.133602475] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511966.706891681] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511967.133271034] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511967.706652906] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511970.133648291] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511970.137013823] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511970.707028347] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511971.706939593] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511973.133622074] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511973.706580706] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511975.133630416] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511976.133640907] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511976.706870525] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511976.709931756] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511979.133648217] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511979.706301153] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511980.133598506] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511981.705241756] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511982.133035684] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511982.706378167] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511985.132990058] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511985.136300833] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511985.706914950] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511986.706894364] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511988.133693415] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511988.706913535] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511990.133137021] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511991.133200804] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511991.706705879] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511991.708674716] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511994.132959066] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511994.706903865] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796511995.133689349] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796511996.706460896] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796511997.132654891] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796511997.706807958] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512000.133649774] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512000.136518661] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512000.706910334] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512001.706931236] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512003.133025517] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512003.706914373] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512005.133649523] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512006.133054422] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512006.706310442] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512006.709079177] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512009.133094153] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512009.706232840] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512010.133225895] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512011.706401550] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512012.132969478] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512012.706905409] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512015.133211195] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512015.134962615] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512015.706295057] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512016.706536661] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512018.132216226] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512018.706251890] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512020.133064288] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512021.132971840] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512021.706350434] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512021.709328973] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512024.132933355] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512024.706429913] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512025.133305844] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512026.705969772] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512027.132950327] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512027.706233308] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512030.133296952] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512030.135994588] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512030.706364682] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512031.706534701] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512033.132988953] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512033.706255033] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512035.133300426] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512036.132515220] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512036.706358263] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512036.709017067] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512039.132659099] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512039.706877542] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512040.133060295] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512041.706251532] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512042.132807659] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512042.706272719] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512045.133087732] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512045.135544623] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512045.706693244] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512046.706852649] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512048.132925639] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512048.706736066] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512050.132970810] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512051.133623158] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512051.706921507] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512051.709534215] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512054.133235618] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512054.706910274] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512055.133575565] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512056.706888678] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512057.133205459] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512057.706922021] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512060.133256318] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512060.135897941] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512060.706918403] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512061.706913543] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512063.133311229] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512063.706908711] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512065.133517180] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512066.132998425] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512066.706834347] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512066.709439861] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512069.133429227] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512069.706930118] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512070.133608610] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512071.706970616] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512072.133238508] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512072.706531341] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512075.133411457] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512075.136437348] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512075.706923663] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512076.706894988] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512078.132965679] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512078.706874237] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512080.133459312] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512081.133253520] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512081.706919518] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512081.710317595] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512084.133619933] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512084.706998952] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512085.133450320] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512086.706764697] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512087.133204052] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512087.706916564] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512090.132988616] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512090.135362606] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512090.706904578] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512091.706879677] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512093.133597175] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512093.706516357] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512095.133298877] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512096.133613128] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512096.706981043] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512096.709949384] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512099.133386312] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512099.706915980] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512100.133336130] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512101.706884549] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512102.133501512] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512102.706907980] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512105.133240407] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512105.135898233] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512105.706908362] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512106.706869215] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512108.133524068] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512108.706857272] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512110.133596074] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512111.133487645] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512111.706910038] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512111.710317614] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512114.133277388] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512114.706913845] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512115.133574739] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512116.706639648] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512117.133301730] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512117.706714694] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512120.132972045] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512120.135668494] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512120.706667589] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512121.706579485] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512123.133206474] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512123.706909700] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512125.133141804] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512126.132981138] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512126.706784101] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512126.709423364] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512129.133241944] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512129.706249024] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512130.133378575] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512131.706347090] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512132.133024016] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512132.706442229] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512135.132806090] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512135.135293108] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512135.706458815] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512136.706436447] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512138.133134091] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512138.706523797] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512140.133142116] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512141.132588338] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512141.706638779] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512141.709431271] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512144.132939233] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512144.706642358] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512145.132704504] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512146.706811317] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512147.133095475] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512147.706977377] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512150.132821215] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512150.135360195] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512150.706877774] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512151.706224022] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512153.132918545] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512153.706847987] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512155.133004268] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512156.132704789] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512156.706663063] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512156.709238081] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512159.132809258] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512159.706900843] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512160.133059845] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512161.706713356] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512162.133139972] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512162.706488601] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512165.132586423] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512165.134968689] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512165.706871504] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512166.706547173] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512168.132521774] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512168.706596277] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512170.132517030] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512171.132507294] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512171.707034966] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512171.709678289] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512174.132597245] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512174.706770190] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512175.132834118] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512176.706554014] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512177.132740431] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512177.706875856] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512180.132926930] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512180.135394331] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512180.706844721] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512181.706526007] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512183.132992200] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512183.706730557] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512185.133151975] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512186.133218106] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512186.706416172] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512186.709011588] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512189.132871197] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512189.706657006] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512190.133045019] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512191.706526475] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512192.133291536] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512192.706858870] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512195.133214409] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512195.135761638] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512195.705801116] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512196.706178764] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512198.132583103] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512198.706401046] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512200.132644673] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512201.132943776] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512201.706278901] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512201.709843753] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512204.132408750] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512204.706283497] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512205.132639683] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512206.706041463] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512207.133044274] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512207.706309165] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512210.132769846] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512210.135063772] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512210.706212801] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512211.705823309] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512213.132014062] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512213.705771826] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512215.132723314] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512216.132583021] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512216.705794340] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512216.708717726] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512219.132927485] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512219.705813329] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512220.133049632] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512221.706042119] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512222.133141873] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512222.706206966] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512225.132602171] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512225.135680879] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512225.705762566] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512226.705877529] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512228.132990164] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512228.706097524] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512230.132852489] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512231.132715270] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512231.706023178] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512231.708515520] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512234.132990796] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512234.705859667] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512235.132980941] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512236.705912726] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512237.132692053] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512237.706137903] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512240.133262608] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512240.135971592] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512240.705934401] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512241.705853867] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512243.132982812] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512243.705914026] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512245.132921561] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512246.132976792] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512246.706163864] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512246.709355157] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512249.132964699] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512249.705842770] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512250.132935324] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512251.706184959] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512252.132993251] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512252.705934284] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512255.132925562] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512255.135533771] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512255.706206886] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512256.706077278] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512258.132533463] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512258.705947447] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512260.132896800] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512261.133449719] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512261.706084752] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512261.708480931] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512264.132737873] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512264.706257103] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512265.132945540] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512266.706033678] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512267.133124509] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512267.706805101] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512270.133393866] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512270.135856253] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512270.706055748] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512271.706251446] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512273.133153724] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512273.705895883] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512275.132957912] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512276.133014054] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512276.705949838] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512276.708671609] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512279.132980790] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512279.705970032] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512280.132597669] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[INFO] [1796512281.706279369] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512282.132965512] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512282.706164791] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[WARN] [1796512285.133286195] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512285.135867380] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512285.706244768] [tag_detector]: No camera image for 3.0 s: re-subscribing
+[INFO] [1796512286.706237065] [tag_detector]: 0.0 frames/s, tag 3 published 0, too weak 0, last decision margin 119
+[WARN] [1796512288.132681470] [tag_detector]: No camera image for 3.0 s: re-subscribing

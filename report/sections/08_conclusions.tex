@@ -7,20 +7,32 @@
         covariance propagation (13B.3), and with its own bearing update: gain (13A.4) and covariance correction
         $P=(I-KH)P$ (13A.5), gated at the 99\,\% $\chi^2$ point. The bearing comes from the tag's image column only,
         with $\alpha=\Alpha$\,px.
-  \item $Q$ was obtained from \OdoN\ taped drives, converted so that the filter's integrated uncertainty equals
-        the measured spread; $R$ from \BearN\ parked frames. Neither was tuned on the trials.
+  \item $R$ came from \BearN\ parked frames (one-pixel floor), $Q$ from the Phase~3 odometry error on the same
+        robot; the camera model was measured ($\alpha=\Alpha$\,px instead of the course value 905\,px, $u_0=\UZero$\,px).
+        None of them was tuned on the trials.
+  \item Four faults found on the robot (driver blocking on every velocity command, driving blind during a freeze,
+        burst messages dropped as glitches, the chassis gyro heading hold) were measured, fixed and tested before the
+        trials; eight trials then ran without an invalid run.
   \item \ResultSentence
   \item \ConsistencySentence
 \end{itemize}
-\PHblock{one or two sentences: the main lesson about bearing-only correction (along-track observability) and the
-dominant error source seen in the data.}
+\begin{keybox}{\faLightbulb\ \ Main lessons}
+\small A bearing to one tag beside the path observes the heading and the lateral position well but the along-track
+position only weakly, and only once the angle to the tag changes. In this experiment the odometry was already
+within about 1\,cm, so the EKF could only gain if its bearing was unbiased; the data show a bearing bias of a few
+tenths of a degree (same sign of $e_x$ in all trials, innovations several times $\sigma_\beta$, largest near the
+image edge), which made the EKF slightly worse than odometry and over-confident. A simulation with the real robot
+model reproduced this even with exact geometry, which points to the image latency and motion blur while driving. The filter mechanics, $K$, $(I-KH)P$
+and $FPF^T+GQG^T$, worked as the equations predict (Sec.~\ref{sec:optional}); the limit was the measurement model and
+an $R$ calibrated at rest.
+\end{keybox}
 
 %============================ APPENDIX =========================================
 \appendix
 \isec{\faGithub}{Reproducing the results}
 \label{sec:repro}
 
-Code: \link{\repoURL}{\repoURL}. Video: \link{\videolink}{\videolink}.
+Code: \link{\repoURL}{\repoURL}. Video: \link{\videolink}{\texttt{results/video/phase4\_demo.mp4}} in the repository.
 
 \begin{center}\small
 \begin{tabular}{@{}ll@{}}
@@ -29,6 +41,8 @@ Code: \link{\repoURL}{\repoURL}. Video: \link{\videolink}{\videolink}.
 \code{src/rm_bearing_ekf/} & ROS 2 nodes: \code{tag_detector}, \code{drive_node}, launch file\\
 \code{config/params.yaml} & every number (single source)\\
 \code{scripts/} & alpha check, calibration, tape entry, replay, report fill, video\\
+\code{scripts/robot/} & safe trial runner: arm pose, zero-speed check, launch (\code{run_trial.sh N})\\
+\code{sim/} & simulated robot and run day; \code{sim/output/}: the simulation results (marked SIMULATION)\\
 \code{data/} & calibration runs and trial logs (\code{log.csv}, \code{summary.json}, \code{measured.json})\\
 \code{./run_all.sh} & replay $\rightarrow$ fill report $\rightarrow$ PDF $\rightarrow$ Overleaf zip $\rightarrow$ video\\
 \bottomrule

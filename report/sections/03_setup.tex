@@ -29,8 +29,8 @@
   \node[font=\scriptsize,muted,align=left,anchor=north west] at (-0.24,0.74)
     {origin: robot centre at the start\\heading $0$ along $+x$};
 \end{tikzpicture}
-\caption{Layout to scale (top view). Robot at the start and at the end of the drive, camera
-\CamOffset\,m ahead of the centre, and the vertical tag beside the path. The bearing grows from
+\caption{Layout to scale (top view). Robot at the start and at the end of the drive, camera lens
+\CamOffset\,m from the robot centre (practically above it), and the vertical tag beside the path. The bearing grows from
 \BetaStartDeg$^\circ$ to \BetaEndDeg$^\circ$; the image covers $\pm$\HalfFovDeg$^\circ$.}
 \label{fig:layout}
 \end{figure}
@@ -38,34 +38,70 @@
 \begin{table}[H]
 \centering\small
 \rowcolors{2}{kfupmlight}{white}
-\begin{tabular}{@{}lll@{}}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X@{}}
 \rowcolor{kfupm}\hd{Item} & \hd{Value} & \hd{How it was obtained}\\
-Start pose & $(0,0,0)$ & robot centre on the taped start marks, front wheels against tape\\
+Start pose & $(0,0,0)$ & chassis front centre on the taped start mark S, axis on the taped line, tape marks
+  beside the wheels; heading checked before every trial with the live bearing (within $0.5^\circ$ of the bearing the
+  layout predicts)\\
 Path & straight, \PathLength\,m along $+x$ & stop on the odometry distance; heading held on the odometry yaw\\
-Speed & up to \MaxSpeed\,m/s, gentle ramps & same profile in every trial\\
-Tag (vertical print, tag36h11 ID \TargetID) & $(\TagX,\ \TagY)$\,m\TagStatus & tape, in the trial frame\\
-Camera offset $d$ & \CamOffset\,m\CamOffsetStatus & tape, robot centre (mid-axle) to the lens\\
-Centre to chassis front / rear & \FrontOffset\ / \RearOffset\,m & tape (used to get the centre from the final tape)\\
-Camera & 1280$\times$720, $\alpha=\Alpha$\,px, $u_0=\UZero$\,px & course value, checked (Sec.~\ref{sec:noise})\\
+Speed & up to \MaxSpeed\,m/s, ramps, $\geq0.07$\,m/s & same profile in every trial\\
+Tag (vertical print, tag36h11 ID \TargetID) & $(\TagX,\ \TagY)$\,m & tape: 1.85\,m from S along the line plus the
+  0.16\,m from the centre to S; 0.44\,m to the left\\
+Camera offset $d$ & \CamOffset\,m & solved from the alpha check and the start bearing (Sec.~\ref{sec:noise}); the arm
+  carrying the camera is driven back to the same pose before every trial\\
+Centre to chassis front / rear & \FrontOffset\ / \RearOffset\,m & half of the DJI chassis length (320\,mm)\\
+Camera & 1280$\times$720, $\alpha=\Alpha$\,px, $u_0=\UZero$\,px & measured on the robot (Sec.~\ref{sec:noise});
+  the course value 905\,px was rejected\\
 Start uncertainty $P_0$ & $\sigma_{xy}=\SigXYStart$\,m, $\sigma_\theta=\SigThStartDeg^\circ$ & placement accuracy on the marks\\
 Before moving & \FixesBeforeStart\ tag fixes & the filter corrects while still standing\\
-\end{tabular}
+\end{tabularx}
 \caption{Starting conditions and path, identical for all trials (single source: \code{config/params.yaml}).}
 \label{tab:setup}
 \end{table}
 
-\lead{One trial.} The robot is placed on the marks, the launch file starts the tag detector and the drive node
-(WAIT $\to$ DRIVE $\to$ STOP $\to$ SETTLE $\to$ DONE). In WAIT it stands still until the detector has delivered
-\FixesBeforeStart\ fixes; DRIVE runs to \PathLength\,m of odometry distance; after STOP it stands \(2\)\,s (SETTLE),
-still logging every odometry increment, so the logged final pose is where the robot actually came to rest. A ToF
-range below 0.15\,m or a 30\,s timeout stop the robot as safety stops and mark the trial invalid; it is then
-repeated with the same number.
+\lead{One trial.} A script (\code{scripts/robot/run_trial.sh}) first drives the camera arm to its stored pose and checks that
+the robot stays still for 10\,s under zero commands (less than 5\,mm and $0.5^\circ$ of odometry motion, no
+\code{/odom} gap above 1.5\,s); only then does it start the launch file with the tag detector and the drive node
+(WAIT $\to$ DRIVE $\to$ STOP $\to$ SETTLE $\to$ DONE). In WAIT the robot stands still until the detector has delivered
+\FixesBeforeStart\ fixes that pass the gate; DRIVE runs to \PathLength\,m of odometry distance; after STOP it stands
+2\,s (SETTLE), still logging every odometry increment, so the logged final pose is where the robot actually came to
+rest. A ToF range below 0.30\,m or a 30\,s timeout stop the robot as safety stops and mark the trial invalid; it is
+then repeated with the same number.
 
 \lead{Ground truth.} After each trial the final pose is taped without touching the robot: the distance of the
 chassis front centre along the taped line from the start mark ($X_f$) and the side offsets of the front and rear
-centres from the line ($Y_f$, $Y_r$). With the measured offsets $f$ (centre to front) and $r$ (centre to rear),
+centres from the line ($Y_f$, $Y_r$). With the offsets $f$ (centre to front) and $r$ (centre to rear),
 \[
   \theta_t=\arcsin\frac{Y_f-Y_r}{f+r},\qquad
   x_t=f+X_f-f\cos\theta_t,\qquad y_t=Y_f-f\sin\theta_t ,
 \]
-the robot centre in the same frame as the filter (\code{scripts/add_measurement.py}).
+the robot centre in the same frame as the filter (\code{scripts/add_measurement.py}). The tape is read to about
+1--3\,mm.
+
+\isub{\faTools}{What the robot taught us: four fixes before the first valid trial}
+\label{sec:robust}
+The first runs on the floor failed, each in a way the simulation had not shown. All four causes were measured on
+the robot with it standing still, fixed, re-tested in a simulation that reproduces the fault, and only then driven
+again. None of them changes the filter, $Q$ or $R$; they make the drive and the logged data trustworthy.
+\begin{enumerate}
+  \item \textbf{The driver froze on every \code{cmd_vel}.} The ROS driver calls the SDK's \code{drive_speed} for each
+        velocity message and waits for the robot's acknowledgement inside the loop that publishes \code{/odom} and
+        the camera. With the robot parked and zero-velocity commands, \code{/odom} had no gap over 0.3\,s without
+        commands, but 20 gaps of up to 2.7\,s in 20\,s at 20\,Hz, while the Wi-Fi ping stayed at 14\,ms with no loss.
+        The drive node now sends at most one command every 0.3\,s (a stop at once).
+  \item \textbf{Driving blind during a freeze.} While \code{/odom} was frozen the robot kept executing its last
+        command and passed the stop distance (one run reached the wall). A watchdog now holds the robot still
+        whenever \code{/odom} is older than 0.3\,s and drives on when it returns.
+  \item \textbf{Real motion thrown away.} The driver stamps \code{/odom} with the PC receive time, so after a freeze
+        the queued poses arrive in a burst with almost equal stamps. The Phase~3 glitch guard (a speed test) took
+        them for glitches and dropped the distance. Since the pose is integrated on the robot, the difference over a
+        gap is still correct: only a jump above 25\,cm or $29^\circ$ between two messages is now a glitch. A unit
+        test replays such a burst.
+  \item \textbf{The chassis turned by itself.} In speed mode the chassis firmware holds a gyro heading; after the
+        robot had been lifted it rotated about $15^\circ$ while ``standing still''. As in Assignment~1, the wheels are
+        now commanded directly (\code{chassis_twist_to_wheel_speeds}), which bypasses that controller; the heading
+        is held by the drive node on the odometry yaw, as designed. Over 20\,s parked the yaw then changed by
+        $0.01^\circ$. In this mode the wheels stall below about 8\,rpm, so the minimum speed was raised to 0.07\,m/s.
+\end{enumerate}
+In the eight valid trials the watchdog paused the robot 0--8 times per trial (each pause ends as soon as \code{/odom} returns), and no odometry
+increment was rejected as a glitch.
