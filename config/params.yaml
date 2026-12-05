@@ -1,0 +1,17 @@
+# Phase 4 experiment and filter parameters. Frame: origin = robot centre at the start, +x = driving direction, +y = left.
+# Values marked MEASURE are placeholders until the calibration runs (see PLAN.md, Day 1).
+path_length: 1.20            # m, commanded straight drive
+tag: [2.00, 0.45]            # m, tag centre (vertical tag, beside the path, ahead). MEASURE with tape on the day
+robot:
+  cam_offset: 0.12           # m, robot centre -> camera, along x. MEASURE (Phase 3 used front_offset 0.16 to the chassis front)
+camera:
+  alpha: 905.0               # px, course value for the 1280x720 stream (no own calibration)
+  u0: 640.0
+start:
+  sigma_xy: 0.01             # m, placement accuracy on the tape marks
+  sigma_theta: 0.035         # rad (~2 deg), heading placement accuracy
+noise:
+  sigma_ds_per_m: 0.03       # MEASURE: RMS(tape - odometry)/distance over 3 straight drives (Q[0,0] = (k |ds|)^2)
+  sigma_dth_per_m: 0.05      # rad per m, heading drift per metre (Q[1,1])
+  sigma_bearing: 0.004       # rad, MEASURE: std of the bearing over >=200 parked frames, floor 1/905
+  gate: 6.63                 # chi-square 99 %, one number; null to turn off

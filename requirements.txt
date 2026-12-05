@@ -1,0 +1,6 @@
+numpy
+matplotlib
+pyyaml
+pytest
+pupil-apriltags
+opencv-python
