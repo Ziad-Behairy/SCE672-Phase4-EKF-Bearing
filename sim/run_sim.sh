@@ -22,6 +22,8 @@ mkdir -p "$WORK"
 mkdir -p "$WORK/data" "$WORK/results"
 
 ros2 pkg prefix rm_bearing_ekf >/dev/null || { echo "build and source the workspace first (RUN_ON_ROBOT step 0)"; exit 1; }
+# start the ros2 daemon OUTSIDE the tee pipe: a daemon started inside it inherits the pipe and tee never ends
+ros2 daemon start >/dev/null 2>&1 || true
 (cd "$WORK" && $PY sim/sim_day.py --work "$WORK" --trials "${TRIALS:-10}") 2>&1 | tee "$WORK/sim_day.log"
 
 echo "== collecting into sim/output"

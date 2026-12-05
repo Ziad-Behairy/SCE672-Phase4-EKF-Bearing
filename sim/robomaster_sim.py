@@ -138,6 +138,8 @@ class SimRobot(Node):
         self.tof_pub = self.create_publisher(Range, 'range_0', qos_profile_sensor_data)
         self.create_subscription(Twist, 'cmd_vel', self.on_cmd, 10)
         self.dt = 0.01
+        self.last_phys = None
+        self.last_odom_pub = -1e9
         self.create_timer(self.dt, self.physics)
         self.create_timer(1.0 / od['rate'], self.publish_odom)
         self.create_timer(1.0 / w['camera']['fps'], self.publish_image)
@@ -154,7 +156,13 @@ class SimRobot(Node):
         self.cmd_time = self.t
 
     def physics(self):
-        dt = self.dt
+        # real elapsed time, not the nominal timer period: under load (rendering + detection) the timer runs late,
+        # and a fixed dt would make the simulated robot slower than real time
+        now = self.get_clock().now().nanoseconds * 1e-9
+        dt = min(max(now - self.last_phys, 0.0), 0.1) if self.last_phys is not None else 0.0
+        self.last_phys = now
+        if dt <= 0.0:
+            return
         self.t += dt
         v_cmd, w_cmd = self.cmd if self.t - self.cmd_time < 0.6 else (0.0, 0.0)    # chassis_timeout 0.6
         k = dt / self.tau
@@ -171,6 +179,11 @@ class SimRobot(Node):
         self.odom = np.array([ox - ds_o * math.cos(oyaw), oy - ds_o * math.sin(oyaw), oyaw + dth_o])
 
     def publish_odom(self):
+        # the driver publishes at a steady rate: never two messages bunched together after a stalled timer
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if now - self.last_odom_pub < 0.7 / self.w['odometry']['rate']:
+            return
+        self.last_odom_pub = now
         m = Odometry()
         m.header.stamp = self.get_clock().now().to_msg()
         m.header.frame_id, m.child_frame_id = 'odom', 'base_link'
