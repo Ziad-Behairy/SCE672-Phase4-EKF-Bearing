@@ -1,0 +1,220 @@
+%==============================================================================
+%  SCE 672 Advanced Robotics (Term 261) - Project Phase 4 Technical Report
+%  Kalman Filter for Robot Localization: EKF with odometry prediction and a camera bearing to one tag
+%  Every number, table and figure comes from scripts/fill_report.py (report/generated/, report/figures/).
+%  Red [TBD ...] boxes are placeholders until the trials are done: run ./run_all.sh after the trials.
+%  Overleaf: upload overleaf_upload.zip, compile main.tex with pdfLaTeX.
+%==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+%------------------------------ STUDENT DETAILS -------------------------------
+\newcommand{\studentName}{Ziad Aboelkhir}
+\newcommand{\studentID}{g202622300}
+\newcommand{\studentProgram}{Ph.D. (Direct), Systems \& Control Engineering}
+\newcommand{\studentDept}{Control \& Instrumentation Engineering (CIE)}
+\newcommand{\instructor}{Prof.\ Aamer Iqbal Bhatti}
+\newcommand{\courseCode}{SCE 672}
+\newcommand{\courseName}{Advanced Robotics}
+\newcommand{\termLine}{Term 261 (Fall 2026)}
+\newcommand{\submitDate}{\today}
+\newcommand{\repoURL}{https://github.com/Ziad-Behairy/SCE672-Phase4-EKF-Bearing}
+% >>> PLACEHOLDER: replace with the YouTube link of results/video/phase4_trial_NN.mp4 <<<
+\newcommand{\videolink}{VIDEO-LINK-TBD}
+
+%-------------------------------- PACKAGES ------------------------------------
+\usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.2cm,right=2.2cm,headheight=16pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\linespread{1.04}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{fontawesome5}
+\usepackage{pifont}
+\usepackage{tabularx,booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,decorations.pathreplacing,patterns}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+%--------------------------------- COLOURS ------------------------------------
+\definecolor{kfupm}{RGB}{12,126,64}
+\definecolor{kfupmdark}{RGB}{6,84,42}
+\definecolor{kfupmlight}{RGB}{233,244,237}
+\definecolor{ink}{RGB}{33,37,41}
+\definecolor{muted}{RGB}{105,112,120}
+\definecolor{warn}{RGB}{176,96,0}
+\definecolor{alert}{RGB}{190,50,45}
+\definecolor{accblue}{HTML}{2A78D6}
+\definecolor{accorange}{HTML}{EB6834}
+\definecolor{accpurple}{HTML}{7B3FA0}
+\definecolor{accgreen}{HTML}{0B7A3E}
+\definecolor{codebg}{RGB}{246,248,247}
+\color{ink}
+
+\hypersetup{
+  colorlinks=true, linkcolor=kfupm, urlcolor=kfupm, citecolor=kfupm,
+  pdftitle={SCE 672 Project Phase 4: EKF localization with a camera bearing to one tag},
+  pdfauthor={\studentName}, pdfsubject={SCE 672 Advanced Robotics, Project Phase 4},
+  pdfkeywords={RoboMaster EP, ROS 2 Jazzy, AprilTag, bearing, odometry, Extended Kalman Filter}
+}
+
+%---------------------------------- LAYOUT ------------------------------------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\raggedbottom
+\setlist{itemsep=2pt,parsep=0pt,topsep=3pt,leftmargin=1.4em,labelsep=0.5em}
+\setlist[itemize]{label=\textcolor{kfupm}{\scriptsize\faCaretRight}}
+\setlist[enumerate]{label=\textcolor{kfupm}{\bfseries\arabic*.}}
+\renewcommand{\arraystretch}{1.25}
+\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\link}[2]{\href{#1}{\textcolor{kfupm}{#2}}}
+\newcommand{\hd}[1]{\textcolor{white}{\bfseries #1}}
+\newcommand{\lead}[1]{\textbf{\color{kfupmdark}#1}\enspace}
+\newcommand{\cmark}{\textcolor{accgreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{alert}{\ding{55}}}
+% placeholder: anything not measured yet (filled by scripts/fill_report.py after the trials)
+\newcommand{\PH}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{alert!10}{\textcolor{alert}{\sffamily\bfseries\small[TBD: #1]}}}}
+\newcommand{\PHblock}[1]{\begin{tcolorbox}[colback=alert!7,colframe=alert!70,arc=2pt,boxrule=0.6pt,left=6pt,right=6pt,
+  top=3pt,bottom=3pt]\small\textcolor{alert}{\sffamily\bfseries TBD (write after the trials):} #1\end{tcolorbox}}
+\makeatletter\newcommand{\tableinput}[1]{\@@input #1 }\makeatother
+\newcommand{\figOrPH}[3]{\IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}{%
+  \fbox{\parbox[c][4cm][c]{#2}{\centering\PH{#3}}}}}
+
+\titleformat{\section}[hang]{\normalfont\LARGE\bfseries\color{kfupmdark}}
+  {\tikz[baseline=(b.base)]\node[fill=kfupm,text=white,rounded corners=3pt,inner sep=4pt,
+     minimum width=20pt,font=\Large\bfseries](b){\thesection};}{10pt}{}
+  [\vspace{2pt}{\color{kfupm!45}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\normalfont\Large\bfseries\color{kfupm}}{\thesubsection}{9pt}{}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\newcommand{\isec}[2]{\section{\texorpdfstring{\textcolor{kfupm}{#1}\hspace{8pt}}{}#2}}
+\newcommand{\isub}[2]{\subsection{\texorpdfstring{\textcolor{kfupm}{\normalsize #1}\hspace{6pt}}{}#2}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{kfupm!50}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\small\color{kfupmdark}\faRobot\ \courseCode\ \courseName\ \textbullet\ Project Phase 4}
+\fancyhead[R]{\small\color{muted}\studentName\ \textbullet\ \studentID}
+\fancyfoot[C]{\small\color{kfupm}\bfseries\thepage}
+\fancyfoot[R]{\scriptsize\color{muted}KFUPM \textbullet\ CIE}
+
+\captionsetup{font=small,labelfont={bf,color=kfupmdark},labelsep=period,skip=5pt}
+
+\newtcolorbox{keybox}[2][]{enhanced,colback=kfupmlight,colframe=kfupm,arc=2.5pt,boxrule=0.7pt,
+  left=7pt,right=7pt,top=4pt,bottom=5pt,fonttitle=\bfseries\small,coltitle=white,
+  title={#2},attach boxed title to top left={xshift=7pt,yshift=-2mm},
+  boxed title style={colback=kfupm,arc=2pt,boxrule=0pt},before skip=10pt,after skip=8pt,#1}
+\newtcolorbox{notebox}[1][]{enhanced,colback=white,colframe=kfupm!55,arc=2pt,boxrule=0.5pt,
+  borderline west={2.6pt}{0pt}{kfupm},left=8pt,right=7pt,top=4pt,bottom=4pt,
+  before skip=8pt,after skip=8pt,#1}
+\newtcolorbox{warnbox}[1][]{enhanced,colback=warn!6,colframe=warn!70,arc=2pt,boxrule=0.5pt,
+  borderline west={2.6pt}{0pt}{warn},left=8pt,right=7pt,top=4pt,bottom=4pt,
+  before skip=8pt,after skip=8pt,#1}
+\newcommand{\stat}[4][kfupm]{%
+  \begin{tcolorbox}[enhanced,width=0.235\linewidth,nobeforeafter,colback=white,colframe=#1!60,
+    borderline north={2.5pt}{0pt}{#1},arc=3pt,boxrule=0.6pt,halign=center,valign=center,height=2.5cm,left=2pt,right=2pt]
+  {\color{#1}\Large #2}\\[3pt]{\color{kfupmdark}\large\bfseries #3}\\[2pt]{\footnotesize\color{muted}#4}
+  \end{tcolorbox}}
+
+\tikzset{arr/.style={-{Latex[length=2.4mm]},thick,color=kfupmdark}}
+
+\input{generated/numbers}
+
+%==============================================================================
+\begin{document}
+
+\begin{titlepage}
+\newgeometry{top=0cm,bottom=0cm,left=0cm,right=0cm}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[kfupm] (current page.north west) rectangle ([yshift=-6.3cm]current page.north east);
+  \fill[kfupmdark] ([yshift=-6.3cm]current page.north west) rectangle ([yshift=-6.55cm]current page.north east);
+  \foreach \col [count=\i from 0] in {accgreen,accorange,accblue,accpurple}{
+    \fill[fill=\col] ([xshift=\i*5.25cm,yshift=-6.55cm]current page.north west) rectangle
+              ([xshift=\i*5.25cm+5.25cm,yshift=-6.75cm]current page.north west);}
+  \fill[kfupm] (current page.south west) rectangle ([yshift=1.3cm]current page.south east);
+  \node[fill=white,circle,inner sep=10pt,draw=kfupmdark,line width=2pt] at ([yshift=-6.4cm]current page.north)
+       {\includegraphics[width=3.9cm]{kfupm_logo.png}};
+  \node[text=white,align=center,font=\Large\bfseries] at ([yshift=-1.55cm]current page.north)
+       {King Fahd University of Petroleum \& Minerals};
+  \node[text=white,align=center,font=\large] at ([yshift=-2.35cm]current page.north)
+       {College of Engineering and Physics \textbullet\ \studentDept};
+  \node[text=white,align=center,font=\normalsize] at ([yshift=0.65cm]current page.south)
+       {\faUniversity\ Dhahran, Saudi Arabia \quad\textbullet\quad \submitDate};
+\end{tikzpicture}
+\vspace*{10.2cm}
+\begin{center}
+  {\color{kfupm}\large\bfseries \courseCode\ \textbullet\ \courseName\ \textbullet\ \termLine\par}
+  \vspace{0.45cm}
+  {\color{kfupmdark}\fontsize{26}{31}\selectfont\bfseries Project Phase 4 Technical Report\par}
+  \vspace{0.35cm}
+  {\Large Kalman Filter for Robot Localization:\\[3pt] Odometry Prediction and a Camera Bearing to One Tag\par}
+  \vspace{0.3cm}
+  {\color{muted}\large A \PathLength\,m straight drive past a fixed AprilTag, pose $(x,y,\theta)$ estimated by an EKF,\\
+   on the DJI RoboMaster EP Core with ROS 2 Jazzy\par}
+  \vspace{0.8cm}
+  \begin{minipage}{16.4cm}
+  \stat[kfupm]{\faBullseye}{\MeanErrEKF\,cm}{mean error, EKF}\hfill
+  \stat[accorange]{\faCogs}{\MeanErrOdo\,cm}{mean error, odometry only}\hfill
+  \stat[accblue]{\faRedo}{\NTrials}{trials, same start}\hfill
+  \stat[accpurple]{\faBalanceScale}{\NWithinX\,/\,\NWithinY}{$|e_x|\le\sigma_x$ / $|e_y|\le\sigma_y$}
+  \end{minipage}
+  \vspace{0.8cm}
+
+  \begin{tcolorbox}[center,width=14.2cm,colback=kfupmlight,colframe=kfupm,arc=3pt,boxrule=0.8pt,left=10pt,right=10pt]
+  \large
+  \begin{tabular}{@{}c@{\hspace{9pt}}l@{\hspace{12pt}}l@{}}
+   \textcolor{kfupm}{\faUserGraduate}      & Student     & \textbf{\studentName}\\
+   \textcolor{kfupm}{\faIdCard}            & Student ID  & \studentID\\
+   \textcolor{kfupm}{\faGraduationCap}     & Program     & \studentProgram\\
+   \textcolor{kfupm}{\faChalkboardTeacher} & Instructor  & \instructor\\
+   \textcolor{kfupm}{\faRobot}             & Platform    & RoboMaster EP Core, ROS 2 Jazzy, Ubuntu 24.04\\
+   \textcolor{kfupm}{\faCalendarCheck}     & Submitted   & \submitDate
+  \end{tabular}
+  \end{tcolorbox}
+\end{center}
+\restoregeometry
+\end{titlepage}
+
+\setcounter{page}{2}
+{\hypersetup{linkcolor=ink}\setcounter{tocdepth}{2}\tableofcontents}
+\clearpage
+
+\ResultsBanner
+
+\begin{keybox}{\faClipboardCheck\ \ Required work and where it is answered}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\textbf{Sheet item} & \textbf{Answer} & \textbf{Where}\\\midrule
+1. EKF prediction and update, $K$ (13A.4), $P$ correction (13A.5), propagation (13B.3); $Q$, $R$ and how chosen
+  & 3-state EKF $(x,y,\theta)$, odometry increments as input, one bearing per camera frame; $Q$ from three taped
+    drives, $R$ from \BearN\ parked frames & Sec.~\ref{sec:method}, \ref{sec:noise}\\
+2. Own bearing update and covariance correction, no shrink factor
+  & $P=(I-KH)P$ in \code{ekf_bearing/ekf.py}, Jacobians checked by central differences in the tests & Sec.~\ref{sec:method}\\
+3. 8--10 trials, odometry-only and EKF final position, independent tape measurement, same frame
+  & \NTrials\ trials from the same marks; tape to the robot centre in the trial frame & Sec.~\ref{sec:setup}, \ref{sec:results}\\
+Results: table, errors, $\sigma_x,\sigma_y$, means, trajectories, consistency
+  & Table~\ref{tab:trials}, Fig.~\ref{fig:traj}, Fig.~\ref{fig:cons} & Sec.~\ref{sec:results}\\
+Optional: no covariance propagation, gain vs reading number & $K_x$ for both versions on the same log & Sec.~\ref{sec:optional}\\
+Submission: report, code, video & this PDF; \link{\repoURL}{\faGithub\ repository}; \link{\videolink}{\faVideo\ video} & App.~\ref{sec:repro}\\
+\end{tabularx}
+\end{keybox}
+
+\input{sections/01_overview}
+\input{sections/02_method}
+\input{sections/03_setup}
+\input{sections/04_noise}
+\input{sections/05_results}
+\input{sections/06_optional}
+\input{sections/07_discussion}
+\input{sections/08_conclusions}
+
+\end{document}

@@ -162,6 +162,10 @@ def main():
     ax.grid(alpha=.3); ax.legend(fontsize=8)
     fig.tight_layout(); fig.savefig(out / 'fig_consistency.png', dpi=200)
 
+    def finite(g, i):
+        g = g[np.isfinite(g)]
+        return float(g[i]) if len(g) else None
+
     as_plain = lambda v: v if isinstance(v, str) else (bool(v) if isinstance(v, (bool, np.bool_)) else float(v))
     summary = dict(
         demo=is_demo, n_trials=len(rows), trials=[r['trial'] for r in rows],
@@ -177,10 +181,9 @@ def main():
         mean_sig_x=float(np.mean([r['sig_x'] for r in rows])), mean_sig_y=float(np.mean([r['sig_y'] for r in rows])),
         mean_nis=float(np.nanmean([r['mean_nis'] for r in rows])),
         gain_trial=trials[0].name[-2:], gain_component='K_x (m/rad)', gain_n_readings=int(len(g_full)),
-        gain_full_first=float(g_full[0]) if len(g_full) else None,
-        gain_full_last=float(g_full[-1]) if len(g_full) else None,
-        gain_nop_first=float(g_nop[0]) if len(g_nop) else None,
-        gain_nop_last=float(g_nop[-1]) if len(g_nop) else None,
+        gain_full_first=finite(g_full, 0), gain_full_last=finite(g_full, -1),
+        gain_nop_first=finite(g_nop, 0), gain_nop_last=finite(g_nop, -1),
+        gain_full_gated=int(np.isnan(g_full).sum()), gain_nop_gated=int(np.isnan(g_nop).sum()),
         params=dict(noise=prm['noise'], start=prm['start'], tag=prm['tag'], robot=prm['robot'],
                     camera=prm['camera'], path_length=prm['path_length']),
         rows=[{key: as_plain(v) for key, v in r.items()} for r in rows])

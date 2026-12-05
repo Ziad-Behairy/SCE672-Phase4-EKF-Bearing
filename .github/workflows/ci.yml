@@ -1,0 +1,97 @@
+# Checks everything that can be checked without the robot, on Ubuntu 24.04 + ROS 2 Jazzy:
+#  tests   pytest (filter, drive-node logic, script maths)
+#  ros     colcon build --symlink-install, then a full simulated trial through the real launch file
+#          (tests/ros_sim.py fakes /odom and tag/bearing), add_measurement, replay, fill_report, video
+#  report  the LaTeX report compiles, as placeholders and filled with demo data (PDFs as artifacts)
+# Nothing here is real data: the CI workspace is thrown away.
+name: ci
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: every script has --help
+        run: for s in scripts/*.py; do case $s in *p4common.py) continue;; esac; python "$s" --help > /dev/null || exit 1; done
+
+  ros:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies (apt, as on the robot PC, + pupil-apriltags from pip)
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions ros-jazzy-cv-bridge python3-opencv python3-pytest \
+            python3-yaml python3-matplotlib python3-numpy python3-pip
+          pip install --break-system-packages pupil-apriltags
+      - name: colcon build --symlink-install
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          mkdir -p /ws/src && ln -s "$GITHUB_WORKSPACE/src/rm_bearing_ekf" /ws/src/rm_bearing_ekf
+          cd /ws && colcon build --symlink-install --event-handlers console_direct+
+      - name: pytest with the system python of the robot PC
+        run: python3 -m pytest -q
+      - name: nodes import with ROS present, launch file parses
+        run: |
+          source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash
+          python3 -c "import rm_bearing_ekf.drive_node, rm_bearing_ekf.tag_detector; print('imports ok')"
+          ros2 launch rm_bearing_ekf bearing_ekf.launch.py --show-args
+      - name: simulated trial through the real launch file
+        run: |
+          source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash
+          python3 tests/ros_sim.py /tmp/true.json & SIM=$!
+          sleep 3
+          timeout 120 ros2 launch rm_bearing_ekf bearing_ekf.launch.py trial:=1
+          kill -INT $SIM; wait $SIM || true
+          cat data/trials/trial_01/summary.json | python3 -c "import json,sys; s=json.load(sys.stdin); print(s['stop_reason'], s['odom_only_final'], s['ekf_final']); assert s['valid']"
+          head -5 data/trials/trial_01/log.csv
+      - name: tape entry, replay, report fill, video from the simulated trial
+        run: |
+          read X Y < <(python3 -c "import json; d=json.load(open('/tmp/true.json')); print(d['x'], d['y'])")
+          python3 scripts/add_measurement.py 1 "$X" "$Y"
+          python3 scripts/replay.py
+          python3 - <<'EOF'
+          import json
+          live = json.load(open('data/trials/trial_01/summary.json'))['ekf_final']
+          rep = json.load(open('results/summary.json'))['rows'][0]
+          assert abs(live[0] - rep['ekf_x']) < 1e-5 and abs(live[1] - rep['ekf_y']) < 1e-5, (live, rep)
+          print('replay reproduces the live EKF:', live[:2])
+          EOF
+          python3 scripts/fill_report.py
+          python3 scripts/make_video.py --trial 1 --table-seconds 1
+          ls -la results results/video
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulated-trial
+          path: |
+            results/
+            data/trials/
+
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r requirements.txt
+      - run: python scripts/fill_report.py --no-zip
+      - name: placeholder report compiles
+        uses: xu-cheng/latex-action@v3
+        with: {root_file: main.tex, working_directory: report}
+      - run: mv report/main.pdf report_placeholders.pdf
+      - run: python scripts/replay.py --demo && python scripts/fill_report.py --no-zip
+      - name: report filled with demo data compiles
+        uses: xu-cheng/latex-action@v3
+        with: {root_file: main.tex, working_directory: report}
+      - run: mv report/main.pdf report_demo_filled.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-pdfs
+          path: report_*.pdf

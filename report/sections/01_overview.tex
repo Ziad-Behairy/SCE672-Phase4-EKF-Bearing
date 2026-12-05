@@ -1,0 +1,46 @@
+%============================ 1. OVERVIEW =====================================
+\isec{\faCompass}{Overview}
+\label{sec:overview}
+
+The robot drives \PathLength\,m in a straight line past a fixed AprilTag placed beside its path. An Extended
+Kalman Filter (EKF) estimates the pose $\mathbf{x}=(x,y,\theta)$ during the whole drive:
+
+\begin{itemize}
+  \item \textbf{Prediction} with the motion model, driven by the odometry increments $(\Delta s,\Delta\theta)$ between
+        two \code{/odom} messages, and covariance propagation through the motion (13B.3).
+  \item \textbf{Correction} with the camera: the image column $u$ of the tag centre gives the bearing
+        $\beta=\arctan\big((u_0-u)/\alpha\big)$ to the tag, with the course value $\alpha$ for the 1280-pixel-wide
+        stream; Kalman gain (13A.4) and covariance correction $P=(I-KH)P$ (13A.5).
+\end{itemize}
+
+The camera is kept an \emph{independent} sensor: the robot holds its heading on the odometry yaw and stops on the
+odometry distance; the tag is never used to steer. The same log therefore gives two estimates of the final
+position, odometry alone and the EKF, which are compared with an independent tape measurement in
+\NTrials\ trials started from the same marks.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 9mm,
+  box/.style={draw=kfupm,fill=kfupmlight,rounded corners=3pt,align=center,font=\small,inner sep=5pt,text width=3.0cm}]
+  \node[box] (odo) {\code{/odom} pose\\[-1pt]{\scriptsize glitch guard}};
+  \node[box,right=of odo] (inc) {increments\\$(\Delta s,\Delta\theta)$};
+  \node[box,right=of inc,fill=accgreen!10,draw=accgreen] (pred) {\textbf{predict}\\$\hat{\mathbf x}=f(\hat{\mathbf x},u)$\\$P=FPF^T+GQG^T$};
+  \node[box,below=of odo] (cam) {camera 720p\\[-1pt]{\scriptsize tag36h11 ID \TargetID}};
+  \node[box,right=of cam] (beta) {column $u$\\$\beta=\arctan\frac{u_0-u}{\alpha}$};
+  \node[box,right=of beta,fill=accorange!10,draw=accorange] (corr) {\textbf{correct}\\$K=PH^TS^{-1}$\\$P=(I-KH)P$};
+  \node[box,right=12mm of pred,yshift=-8mm,fill=accblue!10,draw=accblue,text width=2.3cm] (est) {\textbf{pose}\\$(x,y,\theta)$, $P$};
+  \draw[arr] (odo)--(inc); \draw[arr] (inc)--(pred); \draw[arr] (cam)--(beta); \draw[arr] (beta)--(corr);
+  \draw[arr] (pred)--(est); \draw[arr] (corr)--(est);
+\end{tikzpicture}
+\caption{Data flow. Odometry predicts, the bearing corrects; both run in the drive node and again, identically, in
+the offline replay that produced every number of this report.}
+\label{fig:flow}
+\end{figure}
+
+\begin{notebox}
+\small\textbf{\color{kfupmdark}\faInfoCircle\ How the numbers were produced.}
+Each trial is logged as \code{data/trials/trial_NN/log.csv}: one row per odometry increment and one per tag fix, in
+the order the live filter used them. \code{scripts/replay.py} reruns the filter (and odometry alone) on these logs
+with the values of \code{config/params.yaml}, and \code{scripts/fill_report.py} writes every table, number and
+figure of this report from its output. Only the tape readings were typed in, with \code{scripts/add_measurement.py}.
+\end{notebox}

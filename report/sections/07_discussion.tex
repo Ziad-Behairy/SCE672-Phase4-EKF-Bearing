@@ -1,0 +1,58 @@
+%============================ 7. DISCUSSION ===================================
+\isec{\faComments}{Discussion}
+\label{sec:discussion}
+
+\isub{\faEye}{Role of the bearing measurement}
+A bearing is one number about three unknowns. Its Jacobian
+$H=[\Delta y/q,\;-\Delta x/q,\;-d(\cdot)/q-1]$ shows what it can see. At the start the tag is
+\RangeStart\,m away at \BetaStartDeg$^\circ$, and a 1\,cm error along the path changes the bearing by only
+$\partial\beta/\partial x=\DbetaDxStart$\,rad/m $\times$ 0.01\,m, about the size of one reading's noise
+$\sigma_\beta=\SigmaBearing$\,rad. The bearing is then mainly sensitive to the heading (coefficient $-1$) and to
+the lateral position ($-\Delta x/q$). \textbf{With bearing only, the along-track position is weakly observed until
+the angle to the tag changes}: as the robot approaches, $\partial\beta/\partial x$ grows to \DbetaDxEnd\,rad/m at
+the end of the drive (\SensRatio$\times$), and the changing angle across many readings separates the along-track
+position from the heading. This is also why the tag is placed ahead and to the side, not straight ahead (where
+$\partial\beta/\partial x=0$), and why the layout keeps it in view until the end, where it is most informative.
+A single bearing cannot separate a lateral offset from a heading error either; that separation also comes only
+from the motion and from the prior $P_0$.
+
+\isub{\faBalanceScale}{Role of the Kalman gain}
+$K=P^-H^T/S$ distributes one bearing innovation over $x$, $y$ and $\theta$ in proportion to how uncertain each
+state is \emph{and} how strongly it is correlated with the bearing. Early in the drive the gain acts mostly on
+$\theta$ and $y$; as $P$ grows along the path through $Q$ and $H_x$ grows, more of the correction goes into $x$.
+$S=HP^-H^T+R$ weighs the prediction uncertainty against the sensor noise: when $HP^-H^T\gg R$ the camera dominates,
+when it is small the filter keeps its prediction.
+
+\isub{\faChartArea}{Role of the covariance}
+$P$ is what makes the filter more than a fixed blend. It grows in prediction (13B.3), shrinks in correction (13A.5),
+and its off-diagonal terms couple the states so that a bearing, which measures a combination of them, can correct
+each of them. Its final diagonal is the reported one-sigma of Table~\ref{tab:trials}; whether that one-sigma is
+honest is the consistency question of Section~\ref{sec:results}.
+
+\isub{\faExclamationTriangle}{Possible sources of error}
+\begin{itemize}
+  \item \textbf{Tag position and camera offset.} Taped, not perfect: 1\,cm of tag error at
+        \RangeStart\,m is about \TagErrMrad\,mrad of bearing bias, against $\sigma_\beta=\SigmaBearing$\,rad, and it is the same in every
+        trial, so it does not average out. $R$ (parked frames) does not contain it.
+  \item \textbf{Camera model.} $\alpha$ scales every bearing (checked, Sec.~\ref{sec:noise}); $u_0=640$ assumes the
+        principal point at the image centre, and an offset of a few pixels is a constant bearing bias; lens
+        distortion grows towards the image edge, where the tag is at the end of the drive. No intrinsics were used.
+  \item \textbf{Timing.} Each bearing is applied when it arrives, not when the image was taken. At
+        \MaxSpeed\,m/s a 0.1\,s detection latency is \LatencyCm\,cm of travel, seen by the filter as an along-track error.
+  \item \textbf{Motion blur and rolling shutter} while driving, not present in the parked calibration frames.
+  \item \textbf{Odometry}: wheel slip, scale error of the mecanum wheels, driver pose glitches (skipped by the guard and
+        counted in each \code{summary.json}).
+  \item \textbf{Ground truth}: placement on the start marks ($\sigma_{xy}=\SigXYStart$\,m,
+        $\sigma_\theta=\SigThStartDeg^\circ$, inside $P_0$) and the final tape readings (about 2--3\,mm).
+\end{itemize}
+
+\isub{\faListOl}{Interpretation of this experiment}
+\PHblock{from Table~\ref{tab:trials} and Figs.~\ref{fig:traj}--\ref{fig:gain}: did the EKF improve on odometry,
+mainly along or across the path; were the errors within $\sigma$; which of the error sources above the data point to
+(e.g.\ the same sign of $e_x$ in all trials suggests a bias such as the tag position or the latency).}
+
+\isub{\faInfoCircle}{Limited number of trials}
+\NTrials\ trials give a rough estimate of the mean errors and an even rougher one of the consistency: the
+fraction within $1\sigma$ has a binomial spread of about $\pm\sqrt{0.68\cdot0.32/N}\approx\pm15$ percentage
+points at $N=10$. All trials share the same tag position, offsets and $\alpha$, so a systematic error in any of
+them appears in every trial in the same way and can look like a consistent bias rather than noise.

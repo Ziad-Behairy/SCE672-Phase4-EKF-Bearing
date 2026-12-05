@@ -1,0 +1,27 @@
+%============================ 6. OPTIONAL =====================================
+\isec{\faSearch}{Optional investigation: without covariance propagation}
+\label{sec:optional}
+
+The log of trial \GainTrial\ was run twice: with the complete EKF, and with the covariance propagation (13B.3)
+omitted, i.e.\ the state is still predicted with $f$ but $P$ is not updated in the prediction; the measurement
+correction (13A.4, 13A.5) is kept. The plotted component is $K_x$, the gain from a bearing innovation (rad) to the
+$x$ correction (m), against the camera reading number.
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_gain_optional.png}{0.84\linewidth}{gain figure from replay.py}
+\caption{Kalman gain component $K_x$ (m/rad) against the reading number, trial \GainTrial, same log.}
+\label{fig:gain}
+\end{figure}
+
+\GainSentence
+
+\lead{What the equations predict.} Without (13B.3), $P$ can only shrink: every correction multiplies it by
+$(I-KH)$ and nothing adds the odometry noise of the drive back. Since $K=PH^T/(HPH^T+R)$, the gain then decays
+towards zero and the filter gives ever less weight to the camera although the robot keeps moving and its
+odometry keeps drifting; the estimate follows odometry and its reported $\sigma$ becomes too small. With the
+propagation, $GQG^T$ is added at every step, $P$ settles where the information from the bearings balances the
+growth from the motion, and the gain stays at a working level. The changing geometry also changes $H$ (the
+sensitivity $\partial\beta/\partial x$ grows from \DbetaDxStart\ to \DbetaDxEnd\,rad/m along the drive), so even
+the complete EKF's gain is not constant. Whether the recorded gains follow this pattern is read from
+Fig.~\ref{fig:gain} and the numbers above.

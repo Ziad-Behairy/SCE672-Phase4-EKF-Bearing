@@ -1,0 +1,69 @@
+%============================ 4. Q AND R ======================================
+\isec{\faSlidersH}{Noise covariances $Q$ and $R$, and how they were chosen}
+\label{sec:noise}
+
+$Q$ and $R$ were set from calibration runs only, before trial 1, and were not changed afterwards. They were never
+tuned on the trial errors.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}llll@{}}
+\rowcolor{kfupm}\hd{Quantity} & \hd{Value used} & \hd{Enters as} & \hd{Source}\\
+$k_s$ (\code{sigma_ds_per_m}) & \SigmaDsPerM & $Q_{11}=(k_s|\Delta s|)^2$ & three taped drives\QStatus\\
+$k_\theta$ (\code{sigma_dth_per_m}) & \SigmaDthPerM\,rad/m & $Q_{22}=(k_\theta|\Delta s|)^2+\sigma_{fl}^2$ & same drives\\
+$\sigma_\beta$ (\code{sigma_bearing}) & \SigmaBearing\,rad (\SigmaBearingDeg$^\circ$) & $R=\sigma_\beta^2=\RValue$\,rad$^2$ & parked frames\RStatus\\
+$\alpha$ & \Alpha\,px & $\beta=\arctan((u_0-u)/\alpha)$ & course value, checked\\
+\end{tabular}
+\caption{Values in the filter for all trials.}
+\label{tab:qr}
+\end{table}
+
+\isub{\faCamera}{Camera alpha check}
+The course value $\alpha=905$\,px was not taken on trust: Phase 2's \code{camera_info} had $f_x=628.6$\,px at the
+same resolution. With the tag taped at \AlphaCheckPos\ of the lens, \AlphaN\ frames gave
+$\alpha=(640-\bar u)/(\text{left}/\text{forward})=\AlphaMeasured$\,px, \AlphaDiffPct\,\% from the course value:
+\AlphaVerdict. A wrong $\alpha$ would scale every bearing.
+
+\isub{\faEye}{Measurement noise $R$}
+With the robot parked on the start marks and the tag at its trial position, \BearN\ frames were recorded at
+\BearRate\ frames/s (\code{scripts/calib_bearing.py}). The robot does not move, so the spread of $\beta$ is the
+measurement noise: std$(\beta)=\BearStd$\,rad (std$(u)=\BearUStd$\,px). One pixel of the column corresponds to
+$1/\alpha=\BearFloor$\,rad, used as a floor; \BearFloorUsed, giving $\sigma_\beta=\SigmaBearing$\,rad.
+This $R$ covers the pixel noise of a still image only; motion blur and the systematic errors of
+Section~\ref{sec:discussion} come on top.
+
+\isub{\faRoad}{Odometry noise $Q$}
+The robot made \OdoN\ straight drives of the trial length (mean \OdoDist\,m) with the same node and speed profile,
+without using the tag (\code{scripts/calib_odom.py}); after each one the final position was taped.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}crrrrrrr@{}}
+\rowcolor{kfupm}\hd{Drive} & \hd{odom $x$} & \hd{odom $y$} & \hd{tape $x$} & \hd{tape $y$} & \hd{$e_\parallel$ (cm)} &
+  \hd{$e_\perp$ (cm)} & \hd{steps}\\
+\tableinput{generated/table_odom.tex}
+\end{tabular}
+\caption{Calibration drives (m). $e_\parallel$, $e_\perp$: tape minus odometry along and across the path. Raw
+numbers: \code{data/calibration/odom_drives.csv}.}
+\label{tab:odomcal}
+\end{table}
+
+Along the path the error was \OdoBiasAlong\,cm on average with an RMS of \OdoRmsAlong\,cm; across it,
+\OdoBiasLat\,cm and \OdoRmsLat\,cm.
+
+\lead{From the drive spread to $Q$.} $Q_k$ is added at every odometry step, so over a drive the variances
+add up like a random walk: $\mathrm{var}(e_\parallel)=k_s^2\sum_i\Delta s_i^2$ and, through the heading,
+$\mathrm{var}(e_\perp)=\sum_i(k_\theta^2\Delta s_i^2+\sigma_{fl}^2)R_i^2$, with $R_i$ the distance still to drive
+after step $i$. The gains were therefore chosen so that these sums, taken over the logged increments of the drives,
+equal the measured RMS:
+\[
+  k_s=\frac{\mathrm{RMS}(e_\parallel)}{\sqrt{\sum_i\Delta s_i^2}},\qquad
+  k_\theta=\sqrt{\frac{\mathrm{RMS}(e_\perp)^2-\sigma_{fl}^2\sum_iR_i^2}{\sum_i\Delta s_i^2R_i^2}} .
+\]
+The naive per-metre value $\mathrm{RMS}(e_\parallel)/L=\OdoLiteral$ would have made the predicted end-of-drive
+uncertainty about $\sqrt{L/\Delta s}$ times too small ($k_s$ is \OdoRatio\ times larger), because independent
+per-step errors partly cancel while the real odometry error does not. A unit test feeds the calibrated $Q$ through
+the filter and recovers the measured RMS. All the lateral error was attributed to odometry, which also contains
+the start-heading placement error; $Q_{22}$ is therefore on the safe (larger) side.

@@ -1,0 +1,71 @@
+%============================ 3. SETUP ========================================
+\isec{\faRulerCombined}{Experimental setup}
+\label{sec:setup}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=5.6cm,y=5.6cm,>=Latex]
+  % floor grid
+  \draw[step=0.25,muted!25,very thin] (-0.25,-0.25) grid (2.25,0.75);
+  \draw[->,thick,ink] (-0.25,0)--(2.3,0) node[right]{$x$};
+  \draw[->,thick,ink] (0,-0.25)--(0,0.8) node[above]{$y$ (left)};
+  % path
+  \draw[very thick,kfupm,dashed] (0,0)--(\PathLength,0);
+  \node[below,font=\small,kfupmdark] at (\PathLength/2,-0.02) {straight drive \PathLength\,m};
+  % robot at start and end
+  \foreach \px/\lab in {0/start, \PathLength/end}{
+    \draw[fill=kfupmlight,draw=kfupmdark,thick] (\px-0.16,-0.12) rectangle (\px+0.16,0.12);
+    \draw[->,thick,accorange] (\px,0)--(\px+0.13,0);
+    \fill[ink] (\px,0) circle (0.012);
+    \node[font=\scriptsize,muted] at (\px,-0.17) {\lab};}
+  % bearing rays from the camera
+  \draw[accorange,thick] (\CamOffset,0)--(\TagX,\TagY);
+  \draw[accorange,thick] (\PathLength+\CamOffset,0)--(\TagX,\TagY);
+  \node[font=\scriptsize,accorange,above] at (0.55,0.10) {$\beta_0=\BetaStartDeg^\circ$};
+  \node[font=\scriptsize,accorange,right] at (\PathLength+0.18,0.13) {$\beta_{end}=\BetaEndDeg^\circ$};
+  % tag
+  \fill[ink] (\TagX-0.012,\TagY-0.0775) rectangle (\TagX+0.012,\TagY+0.0775);
+  \node[right,font=\small] at (\TagX+0.02,\TagY) {tag ID \TargetID\ $(\TagX,\TagY)$};
+  \node[font=\scriptsize,muted,align=left,anchor=north west] at (-0.24,0.74)
+    {origin: robot centre at the start\\heading $0$ along $+x$};
+\end{tikzpicture}
+\caption{Layout to scale (top view). Robot at the start and at the end of the drive, camera
+\CamOffset\,m ahead of the centre, and the vertical tag beside the path. The bearing grows from
+\BetaStartDeg$^\circ$ to \BetaEndDeg$^\circ$; the image covers $\pm$\HalfFovDeg$^\circ$.}
+\label{fig:layout}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}lll@{}}
+\rowcolor{kfupm}\hd{Item} & \hd{Value} & \hd{How it was obtained}\\
+Start pose & $(0,0,0)$ & robot centre on the taped start marks, front wheels against tape\\
+Path & straight, \PathLength\,m along $+x$ & stop on the odometry distance; heading held on the odometry yaw\\
+Speed & up to \MaxSpeed\,m/s, gentle ramps & same profile in every trial\\
+Tag (vertical print, tag36h11 ID \TargetID) & $(\TagX,\ \TagY)$\,m\TagStatus & tape, in the trial frame\\
+Camera offset $d$ & \CamOffset\,m\CamOffsetStatus & tape, robot centre (mid-axle) to the lens\\
+Centre to chassis front / rear & \FrontOffset\ / \RearOffset\,m & tape (used to get the centre from the final tape)\\
+Camera & 1280$\times$720, $\alpha=\Alpha$\,px, $u_0=\UZero$\,px & course value, checked (Sec.~\ref{sec:noise})\\
+Start uncertainty $P_0$ & $\sigma_{xy}=\SigXYStart$\,m, $\sigma_\theta=\SigThStartDeg^\circ$ & placement accuracy on the marks\\
+Before moving & \FixesBeforeStart\ tag fixes & the filter corrects while still standing\\
+\end{tabular}
+\caption{Starting conditions and path, identical for all trials (single source: \code{config/params.yaml}).}
+\label{tab:setup}
+\end{table}
+
+\lead{One trial.} The robot is placed on the marks, the launch file starts the tag detector and the drive node
+(WAIT $\to$ DRIVE $\to$ STOP $\to$ SETTLE $\to$ DONE). In WAIT it stands still until the detector has delivered
+\FixesBeforeStart\ fixes; DRIVE runs to \PathLength\,m of odometry distance; after STOP it stands \(2\)\,s (SETTLE),
+still logging every odometry increment, so the logged final pose is where the robot actually came to rest. A ToF
+range below 0.15\,m or a 30\,s timeout stop the robot as safety stops and mark the trial invalid; it is then
+repeated with the same number.
+
+\lead{Ground truth.} After each trial the final pose is taped without touching the robot: the distance of the
+chassis front centre along the taped line from the start mark ($X_f$) and the side offsets of the front and rear
+centres from the line ($Y_f$, $Y_r$). With the measured offsets $f$ (centre to front) and $r$ (centre to rear),
+\[
+  \theta_t=\arcsin\frac{Y_f-Y_r}{f+r},\qquad
+  x_t=f+X_f-f\cos\theta_t,\qquad y_t=Y_f-f\sin\theta_t ,
+\]
+the robot centre in the same frame as the filter (\code{scripts/add_measurement.py}).

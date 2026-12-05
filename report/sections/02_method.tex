@@ -1,0 +1,75 @@
+%============================ 2. METHOD =======================================
+\isec{\faSitemap}{Method: the Extended Kalman Filter}
+\label{sec:method}
+
+\isub{\faCrosshairs}{State and frame}
+\[
+  \mathbf{x}=\begin{bmatrix}x & y & \theta\end{bmatrix}^T ,
+\]
+the robot centre and heading in the \emph{trial frame}: origin at the robot centre at the start, $+x$ along the
+commanded driving direction, $+y$ to the left, $\theta$ counter-clockwise from $+x$. The filter starts at
+$\hat{\mathbf x}_0=\mathbf 0$ with $P_0=\mathrm{diag}(\sigma_{xy}^2,\sigma_{xy}^2,\sigma_{\theta 0}^2)$,
+$\sigma_{xy}=\SigXYStart$\,m and $\sigma_{\theta 0}=\SigThStart$\,rad ($\SigThStartDeg^\circ$), the placement
+accuracy on the tape marks.
+
+\isub{\faRoute}{Motion model and prediction}
+Between two \code{/odom} messages the odometry gives the input $\mathbf u=(\Delta s,\Delta\theta)$: the forward
+displacement (the pose difference projected on the previous heading) and the heading change. The motion model is
+\begin{equation}
+  \mathbf x_{k+1}=f(\mathbf x_k,\mathbf u_k)=
+  \begin{bmatrix} x_k+\Delta s\cos\theta_k\\ y_k+\Delta s\sin\theta_k\\ \theta_k+\Delta\theta \end{bmatrix},
+\end{equation}
+with the Jacobians, evaluated at the state before the step,
+\begin{equation}
+  F=\frac{\partial f}{\partial\mathbf x}=\begin{bmatrix}1&0&-\Delta s\sin\theta\\0&1&\Delta s\cos\theta\\0&0&1\end{bmatrix},\qquad
+  G=\frac{\partial f}{\partial\mathbf u}=\begin{bmatrix}\cos\theta&0\\\sin\theta&0\\0&1\end{bmatrix}.
+\end{equation}
+The odometry noise grows with the distance driven in each step:
+\begin{equation}
+  Q_k=\mathrm{diag}\big((k_s|\Delta s|)^2,\;(k_\theta|\Delta s|)^2+\sigma_{fl}^2\big),
+  \qquad k_s=\SigmaDsPerM,\;k_\theta=\SigmaDthPerM\,\text{rad/m},\;\sigma_{fl}=10^{-4}\,\text{rad},
+\end{equation}
+and the covariance is propagated through the motion (13B.3):
+\begin{equation}
+  \hat{\mathbf x}^-=f(\hat{\mathbf x},\mathbf u),\qquad P^-=F\,P\,F^T+G\,Q_k\,G^T. \tag{13B.3}
+\end{equation}
+Odometry alone uses the same $f$ from the same start, with no correction.
+
+\isub{\faEye}{Bearing measurement model}
+The camera sits $d=\CamOffset$\,m ahead of the robot centre on the robot axis, at
+$\mathbf c=(x+d\cos\theta,\;y+d\sin\theta)$. With the tag at $\mathbf t=(t_x,t_y)=(\TagX,\TagY)$\,m,
+$\Delta x=t_x-c_x$, $\Delta y=t_y-c_y$ and $q=\Delta x^2+\Delta y^2$, the expected bearing and its Jacobian are
+\begin{equation}
+  h(\mathbf x)=\operatorname{atan2}(\Delta y,\Delta x)-\theta,\qquad
+  H=\frac{\partial h}{\partial\mathbf x}=\begin{bmatrix}\dfrac{\Delta y}{q} & -\dfrac{\Delta x}{q} &
+  -\dfrac{d\,(\Delta x\cos\theta+\Delta y\sin\theta)}{q}-1\end{bmatrix}.
+\end{equation}
+The measurement comes from the image column $u$ of the tag centre only (no tag pose, no camera intrinsics), with
+the pinhole model and the course value $\alpha=\Alpha$\,px, $u_0=\UZero$\,px for the 1280\,px wide image:
+\begin{equation}
+  \beta=\arctan\frac{u_0-u}{\alpha}\qquad(\beta>0:\ \text{tag left of the image centre, the same sense as }+y).
+\end{equation}
+
+\isub{\faBalanceScale}{Correction: Kalman gain and covariance}
+For every tag fix, with $R=\sigma_\beta^2$ and the innovation $\nu=\operatorname{wrap}(\beta-h(\hat{\mathbf x}^-))$:
+\begin{align}
+  S&=H P^- H^T+R \quad(1\times1),\\
+  K&=P^- H^T S^{-1}, \tag{13A.4}\\
+  \hat{\mathbf x}&=\hat{\mathbf x}^-+K\nu,\\
+  P&=(I-KH)\,P^-. \tag{13A.5}
+\end{align}
+$S$ is a scalar, so no matrix is inverted. The covariance update is exactly (13A.5); the only extra step is
+$P\leftarrow\frac12(P+P^T)$ to remove rounding asymmetry, which changes no value beyond the last digits and is not a
+shrink factor.
+
+\isub{\faFilter}{Gating}
+A reading is used only if its normalised innovation $d^2=\nu^2/S$ is at most \Gate, the 99\,\% point of the
+$\chi^2$ distribution with one degree of freedom. A rejected reading leaves $\hat{\mathbf x}$ and $P$ unchanged and
+is counted. Detections with an AprilTag decision margin below \MinMargin\ are not published at all.
+
+\begin{notebox}
+\small\textbf{\color{kfupmdark}\faCheckCircle\ Verification.}
+\code{pytest -q} checks $F$, $G$ and $H$ against central differences (with and without the camera offset), the sign
+of the bearing, that $P$ grows in prediction and shrinks in correction, that the replay reproduces the live filter
+from a recorded message sequence, and that the calibrated $Q$ integrates to the measured odometry spread.
+\end{notebox}

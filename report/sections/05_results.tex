@@ -1,0 +1,50 @@
+%============================ 5. RESULTS ======================================
+\isec{\faFlask}{Results}
+\label{sec:results}
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\rowcolors{2}{kfupmlight}{white}
+\begin{tabular}{@{}c|rr|rr|rr|rr|rr|c@{}}
+\rowcolor{kfupm}\hd{Trial} & \multicolumn{2}{c|}{\hd{odometry (m)}} & \multicolumn{2}{c|}{\hd{EKF (m)}} &
+  \multicolumn{2}{c|}{\hd{tape (m)}} & \multicolumn{2}{c|}{\hd{error (cm)}} & \multicolumn{2}{c|}{\hd{EKF $1\sigma$ (cm)}} & \hd{within}\\
+\rowcolor{kfupm} & \hd{$x$} & \hd{$y$} & \hd{$x$} & \hd{$y$} & \hd{$x$} & \hd{$y$} & \hd{odom} & \hd{EKF} &
+  \hd{$\sigma_x$} & \hd{$\sigma_y$} & \hd{$x$\,\,$y$}\\
+\tableinput{generated/table_trials.tex}
+\end{tabular}
+\caption{Final position of every trial. Error: Euclidean distance to the tape. $\sigma_x,\sigma_y$: square roots of
+the diagonal of the final $P$. Within: $|e_x|\le\sigma_x$ and $|e_y|\le\sigma_y$ for the EKF.
+Generated from \code{results/table.csv}.}
+\label{tab:trials}
+\end{table}
+
+\ResultSentence
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_trajectories.png}{0.86\linewidth}{trajectory figure from replay.py}
+\caption{Estimated trajectories of all trials: odometry only (orange) and EKF (blue), with the taped final
+positions ($+$) and the tag (red square).}
+\label{fig:traj}
+\end{figure}
+
+\isub{\faBalanceScale}{Consistency of the errors with the EKF one-sigma}
+For each trial, each coordinate error of the EKF is compared with its own one-sigma from $P$
+(Fig.~\ref{fig:cons}). \ConsistencySentence\ The RMS errors were \RmsEx\,cm in $x$ and \RmsEy\,cm in $y$, against
+mean one-sigmas of \MeanSigX\,cm and \MeanSigY\,cm. The mean normalised innovation of the accepted bearings was
+\MeanNIS\ (1 if $R$ and $P$ describe the bearing residuals correctly).
+
+\begin{figure}[H]
+\centering
+\figOrPH{fig_consistency.png}{0.78\linewidth}{consistency figure from replay.py}
+\caption{Each coordinate error divided by its EKF one-sigma. Inside the green band the error is within $1\sigma$;
+a consistent filter has about 68\,\% of the points there.}
+\label{fig:cons}
+\end{figure}
+
+\begin{warnbox}
+\small\textbf{Few trials.} With $N=\NTrials$ trials, the count of $|e|\le\sigma$ is a binomial number: even a
+perfectly consistent filter gives anything in \BinomRange\ of \NTrials\ with 95\,\% probability. Only a count far
+outside this range is evidence of an over- or under-confident $P$.
+\end{warnbox}

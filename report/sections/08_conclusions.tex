@@ -1,0 +1,36 @@
+%============================ 8. CONCLUSIONS ==================================
+\isec{\faFlagCheckered}{Conclusions}
+\label{sec:conclusions}
+
+\begin{itemize}
+  \item An EKF with the state $(x,y,\theta)$ was implemented with prediction from the odometry increments and
+        covariance propagation (13B.3), and with its own bearing update: gain (13A.4) and covariance correction
+        $P=(I-KH)P$ (13A.5), gated at the 99\,\% $\chi^2$ point. The bearing comes from the tag's image column only,
+        with $\alpha=\Alpha$\,px.
+  \item $Q$ was obtained from \OdoN\ taped drives, converted so that the filter's integrated uncertainty equals
+        the measured spread; $R$ from \BearN\ parked frames. Neither was tuned on the trials.
+  \item \ResultSentence
+  \item \ConsistencySentence
+\end{itemize}
+\PHblock{one or two sentences: the main lesson about bearing-only correction (along-track observability) and the
+dominant error source seen in the data.}
+
+%============================ APPENDIX =========================================
+\appendix
+\isec{\faGithub}{Reproducing the results}
+\label{sec:repro}
+
+Code: \link{\repoURL}{\repoURL}. Video: \link{\videolink}{\videolink}.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\code{ekf_bearing/ekf.py} & the filter (no ROS): motion, $F$, $G$, $h$, $H$, predict, correct\\
+\code{src/rm_bearing_ekf/} & ROS 2 nodes: \code{tag_detector}, \code{drive_node}, launch file\\
+\code{config/params.yaml} & every number (single source)\\
+\code{scripts/} & alpha check, calibration, tape entry, replay, report fill, video\\
+\code{data/} & calibration runs and trial logs (\code{log.csv}, \code{summary.json}, \code{measured.json})\\
+\code{./run_all.sh} & replay $\rightarrow$ fill report $\rightarrow$ PDF $\rightarrow$ Overleaf zip $\rightarrow$ video\\
+\bottomrule
+\end{tabular}
+\end{center}
