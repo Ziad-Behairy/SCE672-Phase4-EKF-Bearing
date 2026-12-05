@@ -1,0 +1,52 @@
+# Simulated run day (sim/run_sim.sh) on Ubuntu 24.04 + ROS 2 Jazzy, then the simulation report PDF.
+# Manual: Actions -> sim -> Run workflow   (or: gh workflow run sim.yml)
+# Artifact "sim-output" = sim/output/ (data, calibration, params, results, video, report PDF, sim_truth.json).
+name: sim
+on:
+  workflow_dispatch:
+    inputs:
+      trials: {description: 'number of trials', default: '10'}
+
+jobs:
+  simulate:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies (as on the robot PC)
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions ros-jazzy-cv-bridge python3-opencv python3-pytest \
+            python3-yaml python3-matplotlib python3-numpy python3-pip git
+          pip install --break-system-packages pupil-apriltags
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          mkdir -p /ws/src && ln -s "$GITHUB_WORKSPACE/src/rm_bearing_ekf" /ws/src/rm_bearing_ekf
+          cd /ws && colcon build --symlink-install
+      - name: simulated run day
+        run: |
+          source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash
+          SIM_WORK="$GITHUB_WORKSPACE/_simwork" TRIALS="${{ github.event.inputs.trials || 10 }}" bash sim/run_sim.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim-raw
+          path: |
+            sim/output/
+            _simwork/report/
+
+  pdf:
+    needs: simulate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: sim-raw}
+      - uses: xu-cheng/latex-action@v3
+        with: {root_file: main.tex, working_directory: _simwork/report}
+      - run: cp _simwork/report/main.pdf sim/output/report/report_simulation.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim-output
+          path: sim/output/

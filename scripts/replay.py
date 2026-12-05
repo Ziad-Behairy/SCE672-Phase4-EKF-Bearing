@@ -104,12 +104,16 @@ def main():
     trials = [td for td in trials if (td / 'measured.json').exists() and (td / 'log.csv').exists()]
     if not trials:
         sys.exit('No trials with log.csv and measured.json in data/trials: nothing to replay.')
-    demo_flags = {(td / 'DEMO').exists() for td in trials}
-    if len(demo_flags) > 1:
-        sys.exit('data/trials mixes DEMO and real trials: delete the demo trials first.')
-    is_demo = demo_flags.pop()
+    kind_of = lambda td: 'demo' if (td / 'DEMO').exists() else ('sim' if (td / 'SIM').exists() else 'real')
+    kinds = {kind_of(td) for td in trials}
+    if len(kinds) > 1:
+        sys.exit(f'data/trials mixes {" and ".join(sorted(kinds))} trials: keep only one kind.')
+    kind = kinds.pop()
+    is_demo = kind == 'demo'
     if is_demo:
         print('*** DEMO DATA (synthetic): not for the report ***')
+    if kind == 'sim':
+        print('*** SIMULATED TRIALS (sim/robomaster_sim.py): not robot data ***')
     for td in trials:
         meas = json.loads((td / 'measured.json').read_text())
         ekf, path, gains, odo, nis = run(load_log(td / 'log.csv'), prm)
@@ -168,7 +172,7 @@ def main():
 
     as_plain = lambda v: v if isinstance(v, str) else (bool(v) if isinstance(v, (bool, np.bool_)) else float(v))
     summary = dict(
-        demo=is_demo, n_trials=len(rows), trials=[r['trial'] for r in rows],
+        demo=is_demo, kind=kind, n_trials=len(rows), trials=[r['trial'] for r in rows],
         mean_err_odo=float(np.mean([r['err_odo'] for r in rows])),
         mean_err_ekf=float(np.mean([r['err_ekf'] for r in rows])),
         max_err_odo=float(np.max([r['err_odo'] for r in rows])),

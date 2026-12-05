@@ -164,7 +164,7 @@ def render(d, t, prm, n, cam_img=None, phone_img=None, demo=False):
     fig.text(0.99, 0.95, f'trial {n}   t = {max(t, 0):4.1f} s', color=TEXT, fontsize=13, ha='right', va='center',
              family='monospace')
     if demo:
-        fig.text(0.99, 0.905, 'DEMO DATA (synthetic)', color=RED, fontsize=12, ha='right', va='center',
+        fig.text(0.99, 0.905, demo, color=RED, fontsize=12, ha='right', va='center',
                  fontweight='bold')
     ax = fig.add_axes([0.01, 0.47, 0.32, 0.38])
     if phone_img is not None:
@@ -213,8 +213,10 @@ def render_table(prm):
             cell.get_text().set_color(TEXT)
             if r == len(cells):
                 cell.get_text().set_fontweight('bold')
-        if s.get('demo'):
-            fig.text(0.5, 0.04, 'DEMO DATA (synthetic): not real results', color=RED, fontsize=16, ha='center')
+        label = {'demo': 'DEMO DATA (synthetic): not real results',
+                 'sim': 'SIMULATION: simulated RoboMaster, not robot data'}.get(s.get('kind', 'demo' if s.get('demo') else ''))
+        if label:
+            fig.text(0.5, 0.04, label, color=RED, fontsize=16, ha='center')
     fig.canvas.draw()
     img = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
     plt.close(fig)
@@ -247,7 +249,8 @@ def main():
             sys.exit(f'{folder}/log.csv not found')
     n = int(folder.name[-2:])
     summ = json.loads((folder / 'summary.json').read_text()) if (folder / 'summary.json').exists() else {}
-    demo = (folder / 'DEMO').exists()
+    demo = 'DEMO DATA (synthetic)' if (folder / 'DEMO').exists() else (
+        'SIMULATION (not robot data)' if (folder / 'SIM').exists() else '')
     frames = frames_for(n, summ['t_start_unix']) if 't_start_unix' in summ else []
     d = replay_timed(folder, prm)
     phone = cv2.VideoCapture(a.phone) if a.phone else None

@@ -80,7 +80,7 @@ def main():
     prm = load_params()
     cal = load_json(ROOT / 'data' / 'calibration' / 'calibration.json') or {}
     res = load_json(ROOT / 'results' / 'summary.json')
-    status = 'none' if res is None else ('demo' if res.get('demo') else 'real')
+    status = 'none' if res is None else res.get('kind', 'demo' if res.get('demo') else 'real')
     if res is not None and res.get('params', {}).get('noise') != prm['noise']:
         print('WARNING: results/summary.json was made with other noise values than params.yaml: rerun replay.py')
     m = Macros()
@@ -93,6 +93,10 @@ def main():
         'demo': r'\begin{warnbox}\textbf{\color{alert}DEMO DATA.} The numbers below come from SYNTHETIC trials '
                 r'(\code{replay.py --demo}). They are a pipeline check, not results. Delete \code{data/trials} and '
                 r'\code{results} before the real trials.\end{warnbox}',
+        'sim': r'\begin{warnbox}\textbf{\color{alert}SIMULATION.} All trials, calibration runs and tape readings in '
+               r'this version come from a simulated RoboMaster (\code{sim/robomaster_sim.py}: odometry scale error, '
+               r'heading drift, placement error, rendered camera images with noise and latency) driven by the real '
+               r'nodes and scripts. They are not robot measurements.\end{warnbox}',
         'real': ''}[status]
     m.add('ResultsBanner', banner)
     m.add('DataStatus', status)
