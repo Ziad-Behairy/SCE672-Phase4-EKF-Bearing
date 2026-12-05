@@ -157,3 +157,12 @@ def test_tof_safety_stop_is_invalid():
 
 def test_repo_root_found():
     assert find_repo_root() == ROOT.resolve()
+
+
+def test_package_xml_is_valid_xml_and_ament_python():
+    """colcon-ros silently builds the package as plain Python (no ament index -> 'package not found' in ros2
+    launch) if package.xml does not parse, e.g. with '--' inside an XML comment."""
+    import xml.dom.minidom
+    doc = xml.dom.minidom.parse(str(PKG / 'package.xml'))
+    assert doc.getElementsByTagName('name')[0].firstChild.data == 'rm_bearing_ekf'
+    assert doc.getElementsByTagName('build_type')[0].firstChild.data == 'ament_python'
