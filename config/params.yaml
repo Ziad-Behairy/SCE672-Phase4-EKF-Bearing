@@ -1,17 +1,59 @@
-# Phase 4 experiment and filter parameters. Frame: origin = robot centre at the start, +x = driving direction, +y = left.
-# Values marked MEASURE are placeholders until the calibration runs (see PLAN.md, Day 1).
-path_length: 1.20            # m, commanded straight drive
+# Phase 4 experiment, filter, detector and drive parameters. SINGLE SOURCE of every number: the EKF core, replay.py,
+# the ROS 2 nodes (tag_detector, drive_node) and every script read this file. Nothing is duplicated elsewhere.
+# Frame: origin = robot centre at the start, +x = driving direction, +y = left, heading CCW from +x.
+# Values marked MEASURE are placeholders until run day. scripts/apply_calibration.py writes the measured values
+# into this file (and prints the diff), so it is never edited by hand on the day.
+path_length: 1.20            # m, commanded straight drive (odometry distance at which the drive stops)
 tag: [2.00, 0.45]            # m, tag centre (vertical tag, beside the path, ahead). MEASURE with tape on the day
 robot:
-  cam_offset: 0.12           # m, robot centre -> camera, along x. MEASURE (Phase 3 used front_offset 0.16 to the chassis front)
+  cam_offset: 0.12           # m, robot centre -> camera lens, along x. MEASURE (Phase 3 used front_offset 0.16 to the chassis front)
+  front_offset: 0.16         # m, robot centre -> chassis front edge (Phase 3 value). MEASURE
+  rear_offset: 0.16          # m, robot centre -> chassis rear edge. MEASURE (only used by add_measurement.py --front-rear)
 camera:
-  alpha: 905.0               # px, course value for the 1280x720 stream (no own calibration)
+  alpha: 905.0               # px, course value for the 1280x720 stream (no own calibration). CHECK: scripts/check_alpha.py
   u0: 640.0
+  width: 1280
 start:
   sigma_xy: 0.01             # m, placement accuracy on the tape marks
   sigma_theta: 0.035         # rad (~2 deg), heading placement accuracy
 noise:
-  sigma_ds_per_m: 0.03       # MEASURE: RMS(tape - odometry)/distance over 3 straight drives (Q[0,0] = (k |ds|)^2)
-  sigma_dth_per_m: 0.05      # rad per m, heading drift per metre (Q[1,1])
-  sigma_bearing: 0.004       # rad, MEASURE: std of the bearing over >=200 parked frames, floor 1/905
+  sigma_ds_per_m: 0.03       # MEASURE (scripts/calib_odom.py): Q[0,0] = (k_s |ds|)^2 per odometry step
+  sigma_dth_per_m: 0.05      # MEASURE (scripts/calib_odom.py): Q[1,1] = (k_th |ds|)^2 + floor^2 per odometry step
+  sigma_bearing: 0.004       # rad, MEASURE (scripts/calib_bearing.py): std of the bearing over >=200 parked frames, floor 1/alpha
   gate: 6.63                 # chi-square 99 %, one number; null to turn off
+
+# ---------------------------------------------------------------- ROS 2 nodes (src/rm_bearing_ekf)
+detector:
+  target_id: 3               # tag36h11 ID of the printed tag
+  rate: 15.0                 # Hz, newest frame only is processed
+  quad_decimate: 1.0         # 1.0 = full resolution (best range for a 155 mm tag at 2 m)
+  min_decision_margin: 20.0  # weaker detections are not published (blur, partial tag). CHECK the margin on the day
+  image_topic: camera/image_color
+drive:
+  control_rate: 20.0         # Hz
+  # sign conventions of this robot (Phase 2/3). Re-check with the 10 cm push (docs/RUN_ON_ROBOT.md step 5)
+  drive_sign: -1.0           # the driver's +x points AWAY from the camera side
+  odom_v_sign: -1.0          # odometry forward increment must be + when the robot moves toward the camera side
+  odom_w_sign: 1.0           # dtheta + = CCW seen from above
+  # odometry from /odom POSE differences (Phase 3, 2026-11-15: twist lags and over-reads), with the glitch guard
+  odom_max_speed: 0.40       # m/s, a faster pose step is a driver glitch and is skipped
+  odom_max_turn: 1.50        # rad/s, same
+  odom_max_gap: 0.50         # s, a longer gap between /odom messages (Wi-Fi reconnect) is skipped
+  # speed profile
+  max_speed: 0.15            # m/s
+  min_speed: 0.03            # m/s, the chassis hardly moves below this
+  max_accel: 0.25            # m/s^2, gentle ramp, no wheel slip
+  slowdown_gain: 0.6         # 1/s, target speed = gain * distance still to go
+  # heading hold on the ODOMETRY yaw only (the tag never steers: the camera stays an independent sensor)
+  heading_gain: 1.0          # rad/s per rad of odometry heading error
+  max_turn_rate: 0.30        # rad/s
+  # states WAIT -> DRIVE -> STOP -> SETTLE -> DONE
+  fixes_before_start: 10     # tag fixes needed in WAIT before moving (0 in calibration drives)
+  wait_limit: 15.0           # s, give up if the tag / odometry never shows up
+  stop_time: 1.0             # s, max time in STOP (zero command until the wheels stand still)
+  stop_speed: 0.01           # m/s, "standing still" threshold in STOP
+  settle_time: 2.0           # s standing still before the final reading
+  # safety (only the normal stop on path_length makes a valid trial)
+  tof_stop: 0.15             # m, front ToF (range_0)
+  tof_ignore_below: 0.02     # m, the ToF reports ~0 when it has no echo
+  drive_limit: 30.0          # s

@@ -6,3 +6,15 @@ install/
 log/
 *.bag
 *.db3
+.venv/
+# camera frames saved for the video (large, regenerated on the robot PC)
+data/frames/
+# rendered video and LaTeX build products
+results/video/
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
